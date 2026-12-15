@@ -30,6 +30,7 @@ _Last updated: 2026-12-15 · Current phase: **Phase 1 complete**, Phase 2 next_
   - Finances: expected / approved / outstanding / paid commissions; outstanding client payments; 6-month revenue vs expenses chart.
   - Employees: top closers, top setters, per-employee activity table, active targets with actuals, outstanding/overdue tasks.
   - Activity feed: new clients, leads, employees, appointments, deals, payments, unread notifications.
+- **Clients sales reporting** (Department 04, live): sales by client (leads, appointments, sales, close rate, sales value, agency revenue, outstanding, top closer) with period picker; client detail page showing who made how many sales for that client (closed, value, close rate, appointments set, sales set up), monthly sales trend, campaigns, recent sales, contacts. Scoped per role; finance columns only with `finance.view`.
 - **Executive Office** page: system-wide counts, failed sign-ins (24h), department delivery status, latest system events.
 - **Client Portal**: client users see only their own company, campaigns and results.
 - **Notifications** page with mark-all-read.
@@ -44,7 +45,7 @@ _Last updated: 2026-12-15 · Current phase: **Phase 1 complete**, Phase 2 next_
 
 ## Outstanding (next phases)
 
-- Phase 2: CRM lead list/detail, create/edit, assignment, CSV import with duplicate detection, activity logging, follow-up reminders; employee profiles CRUD, teams; client profiles CRUD, contacts, contracts, commission agreements.
+- Phase 2: CRM lead list/detail, create/edit, assignment, CSV import with duplicate detection, activity logging, follow-up reminders; employee profiles CRUD, teams; client create/edit, contacts, contracts, commission agreements (client sales reporting is already live).
 - Phase 3: campaign dashboards & comparison, appointment calendar, pipeline board, deal capture, targets CRUD.
 - Phase 4: commission engine (percentage / fixed / tiered, splits, overrides, PENDING→PAID workflow UI), invoices, payments, expenses, P&L, forecasts, FX rates.
 - Phase 5–7 as per roadmap.
@@ -84,7 +85,7 @@ _Last updated: 2026-12-15 · Current phase: **Phase 1 complete**, Phase 2 next_
 | Suite | Result |
 |---|---|
 | Unit (permissions, scope rules, role hierarchy, navigation, passwords, sessions, lockout, rate limit, encryption, timezone periods, formatting) | 32 passing |
-| DB integration on real Postgres (constraints, append-only audit, dashboard numbers vs inserted rows, role isolation, client isolation) | 11 passing |
+| DB integration on real Postgres (constraints, append-only audit, dashboard and client-sales numbers vs inserted rows, role isolation, client isolation) | 15 passing |
 | Browser smoke (Playwright, production build): login success/failure, founder/setter/manager/client views, 404 on forbidden pages, client redirect to portal, create user, weak password rejected, disable user blocks login, audit entries, mobile nav, sign-out | Passing (manual script, not yet in CI) |
 | Lint / typecheck / production build | Passing |
 
@@ -93,5 +94,5 @@ _Last updated: 2026-12-15 · Current phase: **Phase 1 complete**, Phase 2 next_
 1. CRM: lead list with search/filter/sort, lead detail with activity timeline, create/edit, assign.
 2. CSV bulk import with duplicate detection on normalised email/phone.
 3. Employee profiles and teams (CRUD), targets.
-4. Client profiles: contacts, contracts, commission agreements.
+4. Client create/edit forms: contacts, contracts, commission agreements.
 5. Change-password page for all users.

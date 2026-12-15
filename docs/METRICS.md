@@ -48,3 +48,20 @@ converted** (no FX source yet); they are listed separately under the card as
 | Top setters | Deals in period grouped by setter, ranked by count |
 | Activities / calls | `LeadActivity` rows by the employee's user in the period (type CALL for calls) |
 | Target actuals | REVENUE: deal value; DEALS_CLOSED; APPOINTMENTS_BOOKED (as setter); APPOINTMENTS_ATTENDED; CALLS_MADE; QUALIFIED_LEADS (status-change activities to QUALIFIED). Others show "—" until tracked |
+
+## Clients (Department 04)
+
+All figures are for the selected period and limited to the viewer's data scope.
+
+| Metric | Definition |
+|---|---|
+| Leads / qualified | Leads created in the period on the client's campaigns / those now at QUALIFIED or later |
+| Appointments | Appointments scheduled in the period for those leads (completed and no-show shown separately) |
+| Sales closed | Deals for the client closed in the period, excluding CANCELLED / REFUNDED |
+| Close rate | Sales closed ÷ completed appointments |
+| Sales value | Sum of `dealValue` of those deals (base currency) |
+| Agency revenue | Sum of `agencyRevenue` of those deals: what the agency earns from the client |
+| Payments received | INCOMING payments from the client in the period |
+| Outstanding | Client's open invoices − payments against them (all time) |
+| Top closer | Closer with the most sales for the client in the period |
+| Per salesperson | Sales closed and value as closer; close rate = their sales ÷ their completed appointments; appointments set and sales set up as setter |

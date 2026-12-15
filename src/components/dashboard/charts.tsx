@@ -103,3 +103,35 @@ export function PipelineChart({ data }: { data: { label: string; count: number }
     </div>
   );
 }
+
+/** Single-series monthly sales value. */
+export function SalesTrendChart({
+  data,
+  currency,
+}: {
+  data: { label: string; value: number; deals: number }[];
+  currency: string;
+}) {
+  return (
+    <div>
+      <div className="h-56">
+        <ResponsiveContainer width="100%" height="100%">
+          <BarChart data={data} barCategoryGap="35%" margin={{ top: 20, right: 8 }}>
+            <CartesianGrid vertical={false} stroke={GRID} />
+            <XAxis dataKey="label" tickLine={false} axisLine={false} {...AXIS} />
+            <YAxis tickLine={false} axisLine={false} width={56} tickFormatter={(v) => money(v, currency)} {...AXIS} />
+            <Tooltip cursor={{ fill: "rgba(255,255,255,0.04)" }} content={<ChartTooltip currency={currency} />} />
+            <Bar isAnimationActive={false} dataKey="value" name="Sales value" fill={SERIES.revenue} radius={[4, 4, 0, 0]} maxBarSize={36}>
+              <LabelList dataKey="deals" position="top" fill="#9198a1" fontSize={11} formatter={(v: unknown) => (Number(v) === 1 ? "1 deal" : Number(v) ? `${v} deals` : "")} />
+            </Bar>
+          </BarChart>
+        </ResponsiveContainer>
+      </div>
+      <table className="sr-only">
+        <caption>Sales value by month ({currency})</caption>
+        <thead><tr><th>Month</th><th>Sales value</th><th>Deals</th></tr></thead>
+        <tbody>{data.map((d) => <tr key={d.label}><td>{d.label}</td><td>{d.value}</td><td>{d.deals}</td></tr>)}</tbody>
+      </table>
+    </div>
+  );
+}

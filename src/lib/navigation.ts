@@ -29,7 +29,7 @@ export const NAVIGATION: NavSection[] = [
       { href: "/executive", code: "01", label: "Executive Office", icon: "Crown", anyOf: ["executive.view"], phase: 1 },
       { href: "/sales", code: "02", label: "Sales Operations", icon: "Users", anyOf: ["employees.view"], phase: 2 },
       { href: "/crm", code: "03", label: "CRM & Leads", icon: "Contact", anyOf: ["leads.view"], phase: 2 },
-      { href: "/clients", code: "04", label: "Clients", icon: "Briefcase", anyOf: ["clients.view"], phase: 2 },
+      { href: "/clients", code: "04", label: "Clients", icon: "Briefcase", anyOf: ["clients.view"], phase: 1 },
       { href: "/campaigns", code: "05", label: "Campaigns", icon: "Megaphone", anyOf: ["campaigns.view"], phase: 3 },
       { href: "/finance", code: "06", label: "Financial Centre", icon: "Landmark", anyOf: ["finance.view", "commissions.view"], phase: 4 },
       { href: "/performance", code: "07", label: "Performance", icon: "TrendingUp", anyOf: ["performance.view"], phase: 5 },
