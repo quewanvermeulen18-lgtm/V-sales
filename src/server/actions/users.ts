@@ -10,6 +10,7 @@ import { requestMeta } from "@/lib/auth/session";
 import { hashPassword, validatePasswordStrength } from "@/lib/auth/password";
 import { ROLE_KEYS, type RoleKey } from "@/lib/rbac/permissions";
 import { canAssignRole } from "@/lib/rbac/role-hierarchy";
+import { isOwnerEmail } from "@/lib/owner";
 
 export interface ActionState {
   ok?: boolean;
@@ -127,6 +128,7 @@ export async function setUserStatusAction(formData: FormData): Promise<void> {
   if (!canAssignRole(actor.role, target.role.key as RoleKey)) {
     throw new AuthorizationError("Your role cannot manage this account.");
   }
+  if (isOwnerEmail(target.email)) throw new AuthorizationError("The owner account cannot be disabled.");
   const { ip } = await requestMeta();
   await db.$transaction(async (tx) => {
     await tx.user.update({ where: { id: userId }, data: { status } });

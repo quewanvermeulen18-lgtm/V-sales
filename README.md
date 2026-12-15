@@ -59,7 +59,9 @@ to run in production or on a database that already has leads.
 2. Import this repo into **Vercel**. Set environment variables from `.env.example`
    (`DATABASE_URL`, `INTEGRATION_ENCRYPTION_KEY`, `AGENCY_TIMEZONE`, `BASE_CURRENCY`).
 3. Build command: `npx prisma migrate deploy && npm run build`.
-4. Run `npm run db:seed` once against the production database with `SEED_FOUNDER_*` set,
+4. Run `npm run db:seed` once against the production database with `OWNER_PASSWORD` set. This creates
+   the owner account (quewanvermeulen18@gmail.com, Founder, full access). `SEED_FOUNDER_*` is optional;
+   if used,
    sign in, change the password, then remove `SEED_FOUNDER_PASSWORD` from the environment.
 
 Any Node host (Railway, Render, Fly.io, a VPS with Docker) works the same way.

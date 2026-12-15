@@ -1,3 +1,4 @@
+import { isOwnerEmail } from "@/lib/owner";
 import type { Metadata } from "next";
 import { requirePagePermission } from "@/lib/auth/guards";
 import { db } from "@/lib/db";
@@ -50,7 +51,7 @@ export default async function UsersPage() {
               </thead>
               <tbody className="divide-y divide-border">
                 {users.map((u) => {
-                  const manageable = u.id !== actor.id && canAssignRole(actor.role, u.role.key as RoleKey);
+                  const manageable = u.id !== actor.id && !isOwnerEmail(u.email) && canAssignRole(actor.role, u.role.key as RoleKey);
                   return (
                     <tr key={u.id}>
                       <td className="px-5 py-3">
