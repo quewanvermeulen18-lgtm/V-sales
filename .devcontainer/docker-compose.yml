@@ -1,0 +1,33 @@
+# Sandbox environment: the app + its own throwaway PostgreSQL database.
+services:
+  app:
+    image: mcr.microsoft.com/devcontainers/typescript-node:1-22-bookworm
+    volumes:
+      - ..:/workspaces/V-sales:cached
+    command: sleep infinity
+    network_mode: service:db
+    environment:
+      DATABASE_URL: postgresql://vsales:vsales@localhost:5432/vsales?schema=public
+      TEST_DATABASE_URL: postgresql://vsales:vsales@localhost:5432/vsales_test?schema=public
+      # Sandbox-only credentials. Never reuse these anywhere real.
+      SEED_FOUNDER_EMAIL: founder@sandbox.test
+      SEED_FOUNDER_PASSWORD: SandboxFounder!2026
+      SEED_FOUNDER_NAME: Sandbox Founder
+      INTEGRATION_ENCRYPTION_KEY: "1111111111111111111111111111111111111111111111111111111111111111"
+      AGENCY_TIMEZONE: Africa/Johannesburg
+      BASE_CURRENCY: USD
+      ALLOW_DEMO_SEED: "true"
+      SERVER_ACTIONS_ALLOWED_ORIGINS: "*.app.github.dev,localhost:3000"
+
+  db:
+    image: postgres:16
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: vsales
+      POSTGRES_PASSWORD: vsales
+      POSTGRES_DB: vsales
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+
+volumes:
+  pgdata:

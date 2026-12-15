@@ -1,0 +1,918 @@
+// ─────────────────────────────────────────────────────────────────────────────
+// V Sales — Sales Agency Command Center
+// Relational schema (PostgreSQL). See docs/DATABASE.md for the design notes.
+//
+// Conventions
+//  - IDs are cuid strings.
+//  - Money is Decimal(14,2) with an ISO-4217 `currency` on every monetary row.
+//  - Timestamps are UTC (timestamptz).
+//  - Deletes on business records are RESTRICT by default so financial history
+//    can never disappear by cascading. Only pure join/child rows cascade.
+// ─────────────────────────────────────────────────────────────────────────────
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ─── Identity, roles & permissions ──────────────────────────────────────────
+
+model Role {
+  id          String           @id @default(cuid())
+  key         RoleKey          @unique
+  name        String
+  description String?
+  permissions RolePermission[]
+  users       User[]
+  createdAt   DateTime         @default(now()) @db.Timestamptz(6)
+}
+
+enum RoleKey {
+  FOUNDER
+  ADMINISTRATOR
+  SALES_MANAGER
+  APPOINTMENT_SETTER
+  SALES_CLOSER
+  OPERATIONS
+  CLIENT
+}
+
+model Permission {
+  id          String           @id @default(cuid())
+  key         String           @unique
+  description String
+  roles       RolePermission[]
+}
+
+model RolePermission {
+  roleId       String
+  permissionId String
+  role         Role       @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  permission   Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+
+  @@id([roleId, permissionId])
+}
+
+enum UserStatus {
+  ACTIVE
+  DISABLED
+}
+
+model User {
+  id               String     @id @default(cuid())
+  email            String     @unique // stored lower-case
+  name             String
+  passwordHash     String
+  status           UserStatus @default(ACTIVE)
+  roleId           String
+  role             Role       @relation(fields: [roleId], references: [id], onDelete: Restrict)
+  /// Set only for CLIENT-role users: the single client they may see.
+  clientId         String?
+  client           Client?    @relation("ClientPortalUsers", fields: [clientId], references: [id], onDelete: Restrict)
+  failedLoginCount Int        @default(0)
+  lockedUntil      DateTime?  @db.Timestamptz(6)
+  lastLoginAt      DateTime?  @db.Timestamptz(6)
+  createdAt        DateTime   @default(now()) @db.Timestamptz(6)
+  updatedAt        DateTime   @updatedAt @db.Timestamptz(6)
+
+  employee               Employee?
+  sessions               Session[]
+  notifications          Notification[]
+  auditLogs              AuditLog[]
+  leadActivities         LeadActivity[]
+  tasksCreated           Task[]                  @relation("TaskCreator")
+  paymentsRecorded       Payment[]
+  expensesRecorded       Expense[]
+  commissionsVerified    CommissionRecord[]      @relation("CommissionVerifier")
+  commissionsApproved    CommissionRecord[]      @relation("CommissionApprover")
+  automationRules        AutomationRule[]
+  integrationCredentials IntegrationCredential[]
+
+  @@index([roleId])
+  @@index([clientId])
+}
+
+model Session {
+  id        String   @id @default(cuid())
+  /// SHA-256 of the random token held in the browser cookie. The raw token is never stored.
+  tokenHash String   @unique
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt DateTime @db.Timestamptz(6)
+  ipAddress String?
+  userAgent String?
+  createdAt DateTime @default(now()) @db.Timestamptz(6)
+
+  @@index([userId])
+  @@index([expiresAt])
+}
+
+// ─── Organisation ───────────────────────────────────────────────────────────
+
+enum EmployeePosition {
+  FOUNDER
+  ADMINISTRATOR
+  SALES_MANAGER
+  APPOINTMENT_SETTER
+  SALES_CLOSER
+  OPERATIONS
+}
+
+enum EmploymentStatus {
+  ONBOARDING
+  ACTIVE
+  ON_LEAVE
+  TERMINATED
+}
+
+model Team {
+  id          String     @id @default(cuid())
+  name        String     @unique
+  description String?
+  managerId   String?
+  manager     Employee?  @relation("TeamManager", fields: [managerId], references: [id], onDelete: SetNull)
+  members     Employee[] @relation("TeamMembers")
+  targets     Target[]
+  createdAt   DateTime   @default(now()) @db.Timestamptz(6)
+
+  @@index([managerId])
+}
+
+model Employee {
+  id            String           @id @default(cuid())
+  userId        String?          @unique
+  user          User?            @relation(fields: [userId], references: [id], onDelete: SetNull)
+  firstName     String
+  lastName      String
+  email         String           @unique
+  phone         String?
+  position      EmployeePosition
+  status        EmploymentStatus @default(ONBOARDING)
+  startDate     DateTime         @db.Date
+  endDate       DateTime?        @db.Date
+  country       String? // ISO-3166 alpha-2
+  timezone      String? // IANA, e.g. Africa/Johannesburg
+  managerId     String?
+  manager       Employee?        @relation("EmployeeManager", fields: [managerId], references: [id], onDelete: SetNull)
+  directReports Employee[]       @relation("EmployeeManager")
+  teamId        String?
+  team          Team?            @relation("TeamMembers", fields: [teamId], references: [id], onDelete: SetNull)
+  createdAt     DateTime         @default(now()) @db.Timestamptz(6)
+  updatedAt     DateTime         @updatedAt @db.Timestamptz(6)
+
+  managedTeams         Team[]                @relation("TeamManager")
+  ownedLeads           Lead[]                @relation("LeadOwner")
+  setterAppointments   Appointment[]         @relation("AppointmentSetter")
+  closerAppointments   Appointment[]         @relation("AppointmentCloser")
+  opportunities        Opportunity[]
+  setterDeals          Deal[]                @relation("DealSetter")
+  closerDeals          Deal[]                @relation("DealCloser")
+  commissionAgreements CommissionAgreement[]
+  commissionRecords    CommissionRecord[]
+  campaignMemberships  CampaignMember[]
+  clientsManaged       Client[]              @relation("ClientAccountManager")
+  targets              Target[]
+  performanceRecords   PerformanceRecord[]
+  tasks                Task[]                @relation("TaskAssignee")
+  payouts              Payment[]             @relation("PaymentEmployee")
+
+  @@index([managerId])
+  @@index([teamId])
+  @@index([position, status])
+}
+
+// ─── Clients, contracts & campaigns ─────────────────────────────────────────
+
+enum ClientStatus {
+  PROSPECT
+  ACTIVE
+  PAUSED
+  CHURNED
+}
+
+model Client {
+  id               String       @id @default(cuid())
+  companyName      String
+  legalName        String?
+  industry         String?
+  website          String?
+  email            String?
+  phone            String?
+  country          String?
+  address          String?
+  status           ClientStatus @default(PROSPECT)
+  currency         String       @default("USD") @db.Char(3)
+  accountManagerId String?
+  accountManager   Employee?    @relation("ClientAccountManager", fields: [accountManagerId], references: [id], onDelete: SetNull)
+  notes            String?
+  createdAt        DateTime     @default(now()) @db.Timestamptz(6)
+  updatedAt        DateTime     @updatedAt @db.Timestamptz(6)
+
+  contacts             ClientContact[]
+  contracts            Contract[]
+  campaigns            Campaign[]
+  commissionAgreements CommissionAgreement[]
+  deals                Deal[]
+  invoices             Invoice[]
+  payments             Payment[]
+  expenses             Expense[]
+  portalUsers          User[]                @relation("ClientPortalUsers")
+
+  @@index([status])
+  @@index([accountManagerId])
+}
+
+model ClientContact {
+  id        String   @id @default(cuid())
+  clientId  String
+  client    Client   @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  name      String
+  title     String?
+  email     String?
+  phone     String?
+  isPrimary Boolean  @default(false)
+  createdAt DateTime @default(now()) @db.Timestamptz(6)
+
+  @@index([clientId])
+}
+
+enum ContractStatus {
+  DRAFT
+  ACTIVE
+  EXPIRED
+  TERMINATED
+}
+
+model Contract {
+  id          String                @id @default(cuid())
+  clientId    String
+  client      Client                @relation(fields: [clientId], references: [id], onDelete: Restrict)
+  title       String
+  status      ContractStatus        @default(DRAFT)
+  startDate   DateTime              @db.Date
+  endDate     DateTime?             @db.Date
+  documentUrl String?
+  terms       String?
+  createdAt   DateTime              @default(now()) @db.Timestamptz(6)
+  updatedAt   DateTime              @updatedAt @db.Timestamptz(6)
+  agreements  CommissionAgreement[]
+
+  @@index([clientId, status])
+}
+
+enum CampaignStatus {
+  DRAFT
+  ACTIVE
+  PAUSED
+  COMPLETED
+}
+
+model Campaign {
+  id                 String         @id @default(cuid())
+  clientId           String
+  client             Client         @relation(fields: [clientId], references: [id], onDelete: Restrict)
+  name               String
+  objective          String?
+  status             CampaignStatus @default(DRAFT)
+  startDate          DateTime       @db.Date
+  endDate            DateTime?      @db.Date
+  currency           String         @default("USD") @db.Char(3)
+  budget             Decimal?       @db.Decimal(14, 2)
+  targetLeads        Int?
+  targetAppointments Int?
+  targetDeals        Int?
+  targetRevenue      Decimal?       @db.Decimal(14, 2)
+  createdAt          DateTime       @default(now()) @db.Timestamptz(6)
+  updatedAt          DateTime       @updatedAt @db.Timestamptz(6)
+
+  members  CampaignMember[]
+  leads    Lead[]
+  deals    Deal[]
+  expenses Expense[]
+  targets  Target[]
+
+  @@unique([clientId, name])
+  @@index([status])
+}
+
+model CampaignMember {
+  campaignId String
+  employeeId String
+  campaign   Campaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  employee   Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  addedAt    DateTime @default(now()) @db.Timestamptz(6)
+
+  @@id([campaignId, employeeId])
+  @@index([employeeId])
+}
+
+// ─── CRM: leads, activities, appointments, opportunities, deals ─────────────
+
+enum LeadStatus {
+  NEW
+  CONTACTED
+  QUALIFIED
+  APPOINTMENT_BOOKED
+  APPOINTMENT_ATTENDED
+  NEGOTIATION
+  WON
+  LOST
+}
+
+model Lead {
+  id              String     @id @default(cuid())
+  fullName        String
+  email           String?
+  /// lower-cased, trimmed email — used for duplicate detection
+  emailNormalized String?
+  phone           String?
+  /// digits only, with country code — used for duplicate detection
+  phoneNormalized String?
+  company         String?
+  source          String? // e.g. "LinkedIn", "Meta Ads", "Referral"
+  status          LeadStatus @default(NEW)
+  estimatedValue  Decimal?   @db.Decimal(14, 2)
+  currency        String     @default("USD") @db.Char(3)
+  ownerId         String?
+  owner           Employee?  @relation("LeadOwner", fields: [ownerId], references: [id], onDelete: SetNull)
+  campaignId      String?
+  campaign        Campaign?  @relation(fields: [campaignId], references: [id], onDelete: Restrict)
+  followUpAt      DateTime?  @db.Timestamptz(6)
+  lostReason      String?
+  notes           String?
+  statusChangedAt DateTime   @default(now()) @db.Timestamptz(6)
+  createdAt       DateTime   @default(now()) @db.Timestamptz(6)
+  updatedAt       DateTime   @updatedAt @db.Timestamptz(6)
+
+  activities   LeadActivity[]
+  appointments Appointment[]
+  opportunity  Opportunity?
+  tasks        Task[]
+
+  @@index([status])
+  @@index([ownerId, status])
+  @@index([campaignId, status])
+  @@index([followUpAt])
+  @@index([emailNormalized])
+  @@index([phoneNormalized])
+  @@index([createdAt])
+}
+
+enum LeadActivityType {
+  NOTE
+  CALL
+  EMAIL
+  WHATSAPP
+  SMS
+  MEETING
+  STATUS_CHANGE
+  ASSIGNMENT
+  FOLLOW_UP_SET
+  IMPORT
+}
+
+model LeadActivity {
+  id        String           @id @default(cuid())
+  leadId    String
+  lead      Lead             @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  actorId   String?
+  actor     User?            @relation(fields: [actorId], references: [id], onDelete: SetNull)
+  type      LeadActivityType
+  outcome   String? // e.g. "connected", "no_answer", "voicemail"
+  content   String?
+  metadata  Json?
+  createdAt DateTime         @default(now()) @db.Timestamptz(6)
+
+  @@index([leadId, createdAt])
+  @@index([actorId, type, createdAt])
+}
+
+enum AppointmentStatus {
+  SCHEDULED
+  COMPLETED
+  NO_SHOW
+  CANCELLED
+  RESCHEDULED
+}
+
+model Appointment {
+  id              String            @id @default(cuid())
+  leadId          String
+  lead            Lead              @relation(fields: [leadId], references: [id], onDelete: Restrict)
+  setterId        String?
+  setter          Employee?         @relation("AppointmentSetter", fields: [setterId], references: [id], onDelete: SetNull)
+  closerId        String?
+  closer          Employee?         @relation("AppointmentCloser", fields: [closerId], references: [id], onDelete: SetNull)
+  scheduledAt     DateTime          @db.Timestamptz(6)
+  durationMinutes Int               @default(30)
+  status          AppointmentStatus @default(SCHEDULED)
+  meetingUrl      String?
+  externalEventId String? // e.g. Google Calendar event id
+  notes           String?
+  createdAt       DateTime          @default(now()) @db.Timestamptz(6)
+  updatedAt       DateTime          @updatedAt @db.Timestamptz(6)
+
+  @@index([scheduledAt])
+  @@index([setterId, scheduledAt])
+  @@index([closerId, scheduledAt])
+  @@index([leadId])
+  @@index([status, scheduledAt])
+}
+
+enum OpportunityStage {
+  OPEN
+  NEGOTIATION
+  WON
+  LOST
+}
+
+/// The closer's working record once a lead has attended an appointment.
+model Opportunity {
+  id                String           @id @default(cuid())
+  leadId            String           @unique
+  lead              Lead             @relation(fields: [leadId], references: [id], onDelete: Restrict)
+  closerId          String?
+  closer            Employee?        @relation(fields: [closerId], references: [id], onDelete: SetNull)
+  stage             OpportunityStage @default(OPEN)
+  value             Decimal          @db.Decimal(14, 2)
+  currency          String           @default("USD") @db.Char(3)
+  probability       Int? // 0-100
+  expectedCloseDate DateTime?        @db.Date
+  createdAt         DateTime         @default(now()) @db.Timestamptz(6)
+  updatedAt         DateTime         @updatedAt @db.Timestamptz(6)
+  deal              Deal?
+
+  @@index([closerId, stage])
+}
+
+enum DealStatus {
+  PENDING // closed by sales, awaiting client confirmation
+  CONFIRMED // client confirmed the sale; commissions can be generated
+  CANCELLED
+  REFUNDED
+}
+
+/// A closed sale. This is the single "Sale" record of the system.
+/// campaignId/clientId are deliberately snapshotted at close time so financial
+/// history never changes if a lead is later moved between campaigns.
+model Deal {
+  id            String       @id @default(cuid())
+  opportunityId String?      @unique
+  opportunity   Opportunity? @relation(fields: [opportunityId], references: [id], onDelete: Restrict)
+  clientId      String
+  client        Client       @relation(fields: [clientId], references: [id], onDelete: Restrict)
+  campaignId    String?
+  campaign      Campaign?    @relation(fields: [campaignId], references: [id], onDelete: Restrict)
+  setterId      String?
+  setter        Employee?    @relation("DealSetter", fields: [setterId], references: [id], onDelete: Restrict)
+  closerId      String?
+  closer        Employee?    @relation("DealCloser", fields: [closerId], references: [id], onDelete: Restrict)
+  title         String
+  dealValue     Decimal      @db.Decimal(14, 2) // value of the sale to the client's customer
+  /// what the agency earns from the client for this sale (per commission agreement)
+  agencyRevenue Decimal      @db.Decimal(14, 2)
+  currency      String       @default("USD") @db.Char(3)
+  status        DealStatus   @default(PENDING)
+  closedAt      DateTime     @db.Timestamptz(6)
+  createdAt     DateTime     @default(now()) @db.Timestamptz(6)
+  updatedAt     DateTime     @updatedAt @db.Timestamptz(6)
+
+  commissions CommissionRecord[]
+  invoices    Invoice[]
+
+  @@index([closedAt])
+  @@index([clientId, closedAt])
+  @@index([campaignId, closedAt])
+  @@index([closerId, closedAt])
+  @@index([setterId, closedAt])
+  @@index([status])
+}
+
+// ─── Commissions ────────────────────────────────────────────────────────────
+
+enum CommissionType {
+  PERCENTAGE
+  FIXED
+  TIERED
+}
+
+enum CommissionParty {
+  CLIENT // what a client pays the agency
+  SETTER // employee earnings as setter on a deal
+  CLOSER // employee earnings as closer on a deal
+  MANAGER_OVERRIDE // manager override on their team's deals
+  MANAGEMENT // other management commission
+}
+
+enum CommissionBasis {
+  DEAL_VALUE // % of the sale value
+  AGENCY_REVENUE // % of what the agency earned on the sale
+}
+
+model CommissionAgreement {
+  id             String          @id @default(cuid())
+  name           String
+  party          CommissionParty
+  type           CommissionType
+  basis          CommissionBasis @default(AGENCY_REVENUE)
+  /// e.g. 10.00 = 10%. Required for PERCENTAGE.
+  percentageRate Decimal?        @db.Decimal(6, 3)
+  /// Required for FIXED.
+  fixedAmount    Decimal?        @db.Decimal(14, 2)
+  currency       String          @default("USD") @db.Char(3)
+  clientId       String? // set when party = CLIENT
+  client         Client?         @relation(fields: [clientId], references: [id], onDelete: Restrict)
+  contractId     String?
+  contract       Contract?       @relation(fields: [contractId], references: [id], onDelete: SetNull)
+  employeeId     String? // set for employee parties
+  employee       Employee?       @relation(fields: [employeeId], references: [id], onDelete: Restrict)
+  effectiveFrom  DateTime        @db.Date
+  effectiveTo    DateTime?       @db.Date
+  isActive       Boolean         @default(true)
+  createdAt      DateTime        @default(now()) @db.Timestamptz(6)
+  updatedAt      DateTime        @updatedAt @db.Timestamptz(6)
+
+  tiers   CommissionTier[]
+  records CommissionRecord[]
+
+  @@index([clientId, isActive])
+  @@index([employeeId, isActive])
+}
+
+/// Tiers for TIERED agreements: the rate applies to the portion of the basis
+/// between minAmount and maxAmount (marginal, like tax brackets).
+model CommissionTier {
+  id          String              @id @default(cuid())
+  agreementId String
+  agreement   CommissionAgreement @relation(fields: [agreementId], references: [id], onDelete: Cascade)
+  minAmount   Decimal             @db.Decimal(14, 2)
+  maxAmount   Decimal?            @db.Decimal(14, 2)
+  rate        Decimal             @db.Decimal(6, 3)
+
+  @@index([agreementId])
+}
+
+enum CommissionStatus {
+  PENDING
+  VERIFIED
+  APPROVED
+  PAYABLE
+  PAID
+  VOID
+}
+
+model CommissionRecord {
+  id           String              @id @default(cuid())
+  dealId       String
+  deal         Deal                @relation(fields: [dealId], references: [id], onDelete: Restrict)
+  employeeId   String
+  employee     Employee            @relation(fields: [employeeId], references: [id], onDelete: Restrict)
+  agreementId  String
+  agreement    CommissionAgreement @relation(fields: [agreementId], references: [id], onDelete: Restrict)
+  party        CommissionParty
+  basisAmount  Decimal             @db.Decimal(14, 2)
+  amount       Decimal             @db.Decimal(14, 2)
+  currency     String              @default("USD") @db.Char(3)
+  status       CommissionStatus    @default(PENDING)
+  verifiedById String?
+  verifiedBy   User?               @relation("CommissionVerifier", fields: [verifiedById], references: [id], onDelete: Restrict)
+  verifiedAt   DateTime?           @db.Timestamptz(6)
+  approvedById String?
+  approvedBy   User?               @relation("CommissionApprover", fields: [approvedById], references: [id], onDelete: Restrict)
+  approvedAt   DateTime?           @db.Timestamptz(6)
+  /// Required when status = PAID (enforced by a CHECK constraint).
+  paymentId    String?
+  payment      Payment?            @relation(fields: [paymentId], references: [id], onDelete: Restrict)
+  paidAt       DateTime?           @db.Timestamptz(6)
+  createdAt    DateTime            @default(now()) @db.Timestamptz(6)
+  updatedAt    DateTime            @updatedAt @db.Timestamptz(6)
+
+  @@unique([dealId, employeeId, party])
+  @@index([employeeId, status])
+  @@index([status])
+}
+
+// ─── Money in & out ─────────────────────────────────────────────────────────
+
+enum InvoiceStatus {
+  DRAFT
+  SENT
+  PARTIALLY_PAID
+  PAID
+  OVERDUE
+  VOID
+}
+
+model Invoice {
+  id        String        @id @default(cuid())
+  number    String        @unique
+  clientId  String
+  client    Client        @relation(fields: [clientId], references: [id], onDelete: Restrict)
+  dealId    String?
+  deal      Deal?         @relation(fields: [dealId], references: [id], onDelete: Restrict)
+  amount    Decimal       @db.Decimal(14, 2)
+  currency  String        @default("USD") @db.Char(3)
+  status    InvoiceStatus @default(DRAFT)
+  issuedAt  DateTime      @db.Date
+  dueAt     DateTime      @db.Date
+  notes     String?
+  createdAt DateTime      @default(now()) @db.Timestamptz(6)
+  updatedAt DateTime      @updatedAt @db.Timestamptz(6)
+  payments  Payment[]
+
+  @@index([clientId, status])
+  @@index([status, dueAt])
+}
+
+enum PaymentDirection {
+  INCOMING // client → agency
+  OUTGOING // agency → employee (commission payout) or supplier
+}
+
+model Payment {
+  id           String           @id @default(cuid())
+  direction    PaymentDirection
+  amount       Decimal          @db.Decimal(14, 2)
+  currency     String           @default("USD") @db.Char(3)
+  method       String? // bank transfer, card, provider name…
+  reference    String? // bank / provider reference
+  paidAt       DateTime         @db.Timestamptz(6)
+  clientId     String?
+  client       Client?          @relation(fields: [clientId], references: [id], onDelete: Restrict)
+  invoiceId    String?
+  invoice      Invoice?         @relation(fields: [invoiceId], references: [id], onDelete: Restrict)
+  employeeId   String?
+  employee     Employee?        @relation("PaymentEmployee", fields: [employeeId], references: [id], onDelete: Restrict)
+  recordedById String
+  recordedBy   User             @relation(fields: [recordedById], references: [id], onDelete: Restrict)
+  notes        String?
+  createdAt    DateTime         @default(now()) @db.Timestamptz(6)
+
+  commissions CommissionRecord[]
+
+  @@index([direction, paidAt])
+  @@index([clientId, paidAt])
+  @@index([employeeId, paidAt])
+  @@index([invoiceId])
+}
+
+model Expense {
+  id           String    @id @default(cuid())
+  category     String // tools, payroll, ads, software, travel…
+  description  String
+  vendor       String?
+  amount       Decimal   @db.Decimal(14, 2)
+  currency     String    @default("USD") @db.Char(3)
+  incurredAt   DateTime  @db.Date
+  campaignId   String?
+  campaign     Campaign? @relation(fields: [campaignId], references: [id], onDelete: Restrict)
+  clientId     String?
+  client       Client?   @relation(fields: [clientId], references: [id], onDelete: Restrict)
+  recordedById String
+  recordedBy   User      @relation(fields: [recordedById], references: [id], onDelete: Restrict)
+  createdAt    DateTime  @default(now()) @db.Timestamptz(6)
+
+  @@index([incurredAt])
+  @@index([campaignId])
+  @@index([category, incurredAt])
+}
+
+// ─── Targets, performance & tasks ───────────────────────────────────────────
+
+enum TargetMetric {
+  REVENUE
+  DEALS_CLOSED
+  APPOINTMENTS_BOOKED
+  APPOINTMENTS_ATTENDED
+  QUALIFIED_LEADS
+  CALLS_MADE
+  LEADS_CONTACTED
+}
+
+enum TargetPeriod {
+  DAILY
+  WEEKLY
+  MONTHLY
+  QUARTERLY
+  YEARLY
+}
+
+/// Exactly one of employeeId / teamId / campaignId is set, or none for an
+/// agency-wide target (enforced by a CHECK constraint).
+model Target {
+  id          String       @id @default(cuid())
+  metric      TargetMetric
+  period      TargetPeriod
+  periodStart DateTime     @db.Date
+  periodEnd   DateTime     @db.Date
+  targetValue Decimal      @db.Decimal(14, 2)
+  employeeId  String?
+  employee    Employee?    @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  teamId      String?
+  team        Team?        @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  campaignId  String?
+  campaign    Campaign?    @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  createdAt   DateTime     @default(now()) @db.Timestamptz(6)
+
+  @@index([employeeId, periodStart])
+  @@index([teamId, periodStart])
+  @@index([campaignId, periodStart])
+}
+
+/// Daily per-employee rollup produced by the automation engine. Source of
+/// truth remains activities/appointments/deals; this table keeps analytics fast
+/// at hundreds of employees.
+model PerformanceRecord {
+  id                   String   @id @default(cuid())
+  employeeId           String
+  employee             Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  date                 DateTime @db.Date
+  callsMade            Int      @default(0)
+  leadsContacted       Int      @default(0)
+  qualifiedLeads       Int      @default(0)
+  appointmentsBooked   Int      @default(0)
+  appointmentsAttended Int      @default(0)
+  dealsClosed          Int      @default(0)
+  revenue              Decimal  @default(0) @db.Decimal(14, 2)
+  computedAt           DateTime @default(now()) @db.Timestamptz(6)
+
+  @@unique([employeeId, date])
+  @@index([date])
+}
+
+enum TaskStatus {
+  OPEN
+  IN_PROGRESS
+  DONE
+  CANCELLED
+}
+
+enum TaskPriority {
+  LOW
+  MEDIUM
+  HIGH
+  URGENT
+}
+
+model Task {
+  id          String       @id @default(cuid())
+  title       String
+  description String?
+  status      TaskStatus   @default(OPEN)
+  priority    TaskPriority @default(MEDIUM)
+  dueAt       DateTime?    @db.Timestamptz(6)
+  assigneeId  String?
+  assignee    Employee?    @relation("TaskAssignee", fields: [assigneeId], references: [id], onDelete: SetNull)
+  createdById String?
+  createdBy   User?        @relation("TaskCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  leadId      String?
+  lead        Lead?        @relation(fields: [leadId], references: [id], onDelete: SetNull)
+  completedAt DateTime?    @db.Timestamptz(6)
+  createdAt   DateTime     @default(now()) @db.Timestamptz(6)
+  updatedAt   DateTime     @updatedAt @db.Timestamptz(6)
+
+  @@index([assigneeId, status])
+  @@index([status, dueAt])
+}
+
+// ─── Notifications, automation & audit ──────────────────────────────────────
+
+enum NotificationSeverity {
+  INFO
+  SUCCESS
+  WARNING
+  CRITICAL
+}
+
+model Notification {
+  id        String               @id @default(cuid())
+  userId    String
+  user      User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
+  severity  NotificationSeverity @default(INFO)
+  title     String
+  body      String?
+  link      String?
+  readAt    DateTime?            @db.Timestamptz(6)
+  createdAt DateTime             @default(now()) @db.Timestamptz(6)
+
+  @@index([userId, readAt, createdAt])
+}
+
+enum AutomationTrigger {
+  LEAD_CREATED
+  LEAD_STATUS_CHANGED
+  FOLLOW_UP_DUE
+  APPOINTMENT_BOOKED
+  APPOINTMENT_MISSED
+  DEAL_CLOSED
+  DEAL_CONFIRMED
+  TARGET_MISSED
+  SCHEDULE_DAILY
+  SCHEDULE_WEEKLY
+}
+
+model AutomationRule {
+  id          String            @id @default(cuid())
+  name        String
+  description String?
+  trigger     AutomationTrigger
+  /// JSON array of { field, operator, value }
+  conditions  Json              @default("[]")
+  /// JSON array of { type, params }
+  actions     Json              @default("[]")
+  enabled     Boolean           @default(false)
+  lastRunAt   DateTime?         @db.Timestamptz(6)
+  createdById String?
+  createdBy   User?             @relation(fields: [createdById], references: [id], onDelete: SetNull)
+  createdAt   DateTime          @default(now()) @db.Timestamptz(6)
+  updatedAt   DateTime          @updatedAt @db.Timestamptz(6)
+  logs        AutomationLog[]
+
+  @@index([trigger, enabled])
+}
+
+enum AutomationRunStatus {
+  SUCCESS
+  FAILED
+  SKIPPED
+}
+
+model AutomationLog {
+  id         String              @id @default(cuid())
+  ruleId     String
+  rule       AutomationRule      @relation(fields: [ruleId], references: [id], onDelete: Cascade)
+  status     AutomationRunStatus
+  entityType String?
+  entityId   String?
+  input      Json?
+  output     Json?
+  error      String?
+  startedAt  DateTime            @default(now()) @db.Timestamptz(6)
+  finishedAt DateTime?           @db.Timestamptz(6)
+
+  @@index([ruleId, startedAt])
+  @@index([status, startedAt])
+}
+
+/// Append-only. The application never updates or deletes rows here.
+model AuditLog {
+  id         String   @id @default(cuid())
+  actorId    String?
+  actor      User?    @relation(fields: [actorId], references: [id], onDelete: SetNull)
+  action     String // e.g. "auth.login", "user.create", "commission.approve"
+  entityType String?
+  entityId   String?
+  before     Json?
+  after      Json?
+  ipAddress  String?
+  createdAt  DateTime @default(now()) @db.Timestamptz(6)
+
+  @@index([entityType, entityId, createdAt])
+  @@index([actorId, createdAt])
+  @@index([action, createdAt])
+  @@index([createdAt])
+}
+
+// ─── Integrations & settings ────────────────────────────────────────────────
+
+enum IntegrationProvider {
+  WHATSAPP_BUSINESS
+  EMAIL_SMTP
+  GOOGLE_CALENDAR
+  STRIPE
+  PAYSTACK
+  META_ADS
+  GOOGLE_ADS
+  LINKEDIN
+  OPENAI
+  ANTHROPIC
+  WEBHOOK
+  OTHER
+}
+
+/// Third-party credentials, encrypted at rest with AES-256-GCM using
+/// INTEGRATION_ENCRYPTION_KEY. Plaintext secrets never leave the server.
+model IntegrationCredential {
+  id              String              @id @default(cuid())
+  provider        IntegrationProvider
+  label           String
+  encryptedSecret String
+  config          Json? // non-secret settings
+  enabled         Boolean             @default(true)
+  createdById     String?
+  createdBy       User?               @relation(fields: [createdById], references: [id], onDelete: SetNull)
+  createdAt       DateTime            @default(now()) @db.Timestamptz(6)
+  updatedAt       DateTime            @updatedAt @db.Timestamptz(6)
+
+  @@unique([provider, label])
+}
+
+model Setting {
+  key       String   @id
+  value     Json
+  updatedAt DateTime @updatedAt @db.Timestamptz(6)
+}

@@ -1,0 +1,16 @@
+{
+  "name": "V Sales sandbox",
+  "dockerComposeFile": "docker-compose.yml",
+  "service": "app",
+  "workspaceFolder": "/workspaces/V-sales",
+  "forwardPorts": [3000],
+  "portsAttributes": {
+    "3000": { "label": "Command Center", "onAutoForward": "openBrowser" }
+  },
+  "postCreateCommand": "npm ci && npm run sandbox:setup",
+  "postAttachCommand": "npm run dev",
+  "customizations": {
+    "codespaces": { "openFiles": ["docs/SANDBOX.md"] },
+    "vscode": { "extensions": ["Prisma.prisma", "dbaeumer.vscode-eslint", "bradlc.vscode-tailwindcss"] }
+  }
+}

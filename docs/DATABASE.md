@@ -1,0 +1,58 @@
+# Database
+
+PostgreSQL, managed with Prisma migrations. Schema: `prisma/schema.prisma`.
+
+## Change log
+
+| Migration | Date | Change | Destructive? |
+|---|---|---|---|
+| `20261215060529_init` | 2026-12-15 | Initial schema: all entities below, indexes, CHECK constraints, append-only audit trigger | No (new database) |
+
+Rule: every schema change goes through a migration, is listed here, and destructive
+changes (dropping columns/tables, data rewrites) need founder approval first.
+
+## Entities
+
+| Area | Tables | Notes |
+|---|---|---|
+| Identity | `User`, `Session`, `Role`, `Permission`, `RolePermission` | Users have exactly one role. CLIENT users carry `clientId`. Sessions store only a token hash |
+| Organisation | `Employee`, `Team` | Employee ↔ User 1:1 (optional). `managerId` self-relation; team has a manager |
+| Clients | `Client`, `ClientContact`, `Contract` | |
+| Campaigns | `Campaign`, `CampaignMember` | Many campaigns per client; employees assigned via `CampaignMember` |
+| CRM | `Lead`, `LeadActivity`, `Appointment`, `Opportunity`, `Deal` | Pipeline status on `Lead`; `Opportunity` = closer's working record; `Deal` = the closed **sale** |
+| Commissions | `CommissionAgreement`, `CommissionTier`, `CommissionRecord` | Agreements for clients (what they pay us) and employees (setter, closer, manager override, management). Types: percentage, fixed, tiered |
+| Money | `Invoice`, `Payment`, `Expense` | Payment `direction`: INCOMING (client → agency) or OUTGOING (payouts) |
+| Performance | `Target`, `PerformanceRecord`, `Task` | `PerformanceRecord` is a daily rollup cache; source of truth stays in activities/deals |
+| System | `Notification`, `AutomationRule`, `AutomationLog`, `AuditLog`, `IntegrationCredential`, `Setting` | |
+
+### Design decisions
+
+* **"Deals" and "Sales" are one table (`Deal`).** A separate Sales table would duplicate
+  the same facts. `Deal.status` (PENDING → CONFIRMED, or CANCELLED/REFUNDED) covers the lifecycle.
+* **`Deal.clientId` / `campaignId` are snapshots** taken at close time, so financial
+  history never shifts if a lead is moved between campaigns later. This is the only
+  intentional redundancy.
+* **Lead → client** is derived through `Lead.campaign.clientId` (no duplicate column).
+* **Money** is `Decimal(14,2)` with an ISO-4217 `currency` on every monetary row.
+  No floats anywhere in storage.
+* **Deletes**: business and financial rows use `ON DELETE RESTRICT`; only pure child
+  rows (contacts, tiers, join tables, sessions, notifications) cascade. Users and
+  employees are disabled/terminated, not deleted.
+
+### Constraints added by hand in the migration
+
+* Non-negative money on deals, payments (> 0), expenses, invoices, commissions, lead values.
+* `CommissionRecord_paid_requires_payment`: status PAID requires `paymentId` and `paidAt`.
+* `CommissionAgreement_type_params`: PERCENTAGE needs a 0–100 rate; FIXED needs an amount.
+* `CommissionAgreement_party_owner`: client agreements need `clientId`; employee ones need `employeeId`.
+* `Payment_direction_party`: incoming payments must name the client.
+* `Target_single_scope`: a target belongs to at most one of employee / team / campaign.
+* ISO currency format checks on deals, payments and commissions.
+* `AuditLog` triggers reject UPDATE and DELETE.
+
+### Key indexes
+
+Leads by status, owner+status, campaign+status, follow-up date, normalised email
+and phone (duplicate detection), created date. Deals by closed date and by
+client / campaign / closer / setter + date. Appointments by date and by setter /
+closer + date. Payments by direction + date. Audit log by entity, actor, action and date.
