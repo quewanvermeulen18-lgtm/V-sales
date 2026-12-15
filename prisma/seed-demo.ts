@@ -3,8 +3,9 @@
  *
  * Fills an EMPTY database with a fictional agency so every dashboard widget can
  * be exercised. All demo people use @demo.vsales.test emails and demo client
- * names start with "Demo". Refuses to run when NODE_ENV=production or when the
- * database already contains leads. Never run this against your real database.
+ * names start with "Demo". Refuses to run on a database that already contains
+ * leads, and refuses when NODE_ENV=production unless ALLOW_DEMO_SEED=true (for a
+ * hosted sandbox database only). Never run this against your real database.
  *
  * Run after `npm run db:seed`:  npm run db:seed:demo
  */
@@ -22,8 +23,17 @@ const pick = <T,>(xs: readonly T[]) => xs[Math.floor(rnd() * xs.length)]!;
 const between = (a: number, b: number) => a + Math.floor(rnd() * (b - a + 1));
 
 async function main() {
-  if (process.env.NODE_ENV === "production") throw new Error("Refusing to seed demo data in production.");
-  if ((await db.lead.count()) > 0) throw new Error("Database already has leads. Demo seed only runs on an empty database.");
+  // Production builds (e.g. a hosted sandbox) must opt in explicitly with ALLOW_DEMO_SEED=true.
+  if (process.env.NODE_ENV === "production" && process.env.ALLOW_DEMO_SEED !== "true") {
+    throw new Error("Refusing to seed demo data in production. Set ALLOW_DEMO_SEED=true only on a sandbox database.");
+  }
+  if ((await db.lead.count()) > 0) {
+    if (process.argv.includes("--if-empty")) {
+      console.log("Demo data skipped: database already has leads.");
+      return;
+    }
+    throw new Error("Database already has leads. Demo seed only runs on an empty database.");
+  }
   const founder = await db.user.findFirst({ where: { role: { key: "FOUNDER" } } });
   if (!founder) throw new Error("Run `npm run db:seed` first to create roles and the founder.");
 

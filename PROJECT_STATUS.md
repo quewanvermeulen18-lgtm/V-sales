@@ -35,6 +35,7 @@ _Last updated: 2026-12-15 · Current phase: **Phase 1 complete**, Phase 2 next_
 - **Notifications** page with mark-all-read.
 - **Department pages 02–09**: show live record counts and the module scope; no mock data, no dead buttons.
 - **Seeds**: idempotent baseline seed; optional demo seed for empty dev databases.
+- **Sandbox**: one-click GitHub Codespaces sandbox (own Postgres + demo data + role logins), `npm run sandbox:setup`, hosted-sandbox mode gated by `ALLOW_DEMO_SEED=true`. See docs/SANDBOX.md.
 - **CI**: GitHub Actions runs lint, typecheck, unit + DB tests against Postgres, and build.
 
 ## In development

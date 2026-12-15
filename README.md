@@ -19,6 +19,11 @@ in one platform.
 
 Docs: [Architecture & security](docs/ARCHITECTURE.md) · [Database](docs/DATABASE.md) · [Metric definitions](docs/METRICS.md)
 
+## Try it: sandbox
+
+Open a private sandbox with demo data in one click: see [docs/SANDBOX.md](docs/SANDBOX.md)
+([Create codespace](https://codespaces.new/quewanvermeulen18-lgtm/V-sales?quickstart=1)).
+
 ## Run locally
 
 Requirements: Node 22+, PostgreSQL 14+.
@@ -46,6 +51,7 @@ to run in production or on a database that already has leads.
 | `npm run db:deploy` | Apply migrations in production |
 | `npm run db:seed` | Idempotent: sync roles/permissions, create first founder |
 | `npm run db:seed:demo` | Demo data for an empty dev database |
+| `npm run sandbox:setup` | Migrate + seed + demo data (if empty). Requires `ALLOW_DEMO_SEED=true`; sandbox databases only |
 
 ## Deploy (free / low-cost path)
 
