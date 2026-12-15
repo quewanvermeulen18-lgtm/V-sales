@@ -19,6 +19,7 @@ import {
 import { ActionForm, Field } from "@/components/forms/form";
 import { ClientFields } from "@/components/clients/client-fields";
 import { AgreementFields } from "@/components/clients/agreement-fields";
+import { LogoUpload } from "@/components/clients/logo-upload";
 import { PageHeader } from "@/components/ui/page-header";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -35,6 +36,7 @@ export default async function ManageClientPage({ params }: { params: Promise<{ i
   const ctx = await getScopeContext(user);
   const client = await db.client.findFirst({
     where: { AND: [clientWhere(ctx), { id }] },
+    omit: { logo: true },
     include: {
       contacts: { orderBy: [{ isPrimary: "desc" }, { name: "asc" }] },
       contracts: { orderBy: { startDate: "desc" } },
@@ -53,6 +55,13 @@ export default async function ManageClientPage({ params }: { params: Promise<{ i
         title="Manage client"
         description="Profile, contacts, contracts and commission terms. Every change is recorded in the audit log."
       />
+
+      <Card>
+        <CardHeader title="Profile picture" description="Shown on the client's card. Use their logo or the owner's photo." />
+        <CardBody>
+          <LogoUpload clientId={client.id} name={client.companyName} current={client.logoMimeType && client.logoUpdatedAt ? `/api/clients/${client.id}/logo?v=${client.logoUpdatedAt.getTime()}` : null} />
+        </CardBody>
+      </Card>
 
       <Card>
         <CardHeader title="Profile" />

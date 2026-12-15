@@ -10,6 +10,7 @@ import { getScopeContext } from "@/lib/rbac/scope";
 import { clientWhere } from "@/lib/rbac/scope-rules";
 import { currencyCode, optDate, optEmail, optId, optText, reqDate, zodFieldErrors, type FormState } from "@/lib/forms";
 import { readTierRows } from "@/lib/commission-tiers";
+import { detectImageType, MAX_LOGO_BYTES } from "@/lib/images";
 
 function fail(e: unknown, what: string): FormState {
   if (e instanceof AuthorizationError) return { error: e.message };
@@ -38,6 +39,8 @@ const ClientSchema = z.object({
   status: z.enum(["PROSPECT", "ACTIVE", "PAUSED", "CHURNED"]),
   currency: currencyCode,
   accountManagerId: optId,
+  ownerFirstName: optText(80),
+  ownerLastName: optText(80),
   notes: optText(5000),
 });
 
@@ -296,5 +299,49 @@ export async function setAgreementActiveAction(_prev: FormState, formData: FormD
     return { ok: true, message: active ? "Agreement reactivated." : "Agreement ended." };
   } catch (e) {
     return fail(e, "setAgreementActiveAction");
+  }
+}
+
+/** Uploads the client's profile picture / logo. PNG, JPEG or WebP up to 1 MB, checked by file signature. */
+export async function uploadClientLogoAction(_prev: FormState, formData: FormData): Promise<FormState> {
+  try {
+    const user = await authorize("clients.manage");
+    const clientId = z.string().min(1).max(40).parse(formData.get("clientId"));
+    await scopedClient(user, clientId);
+    const file = formData.get("logo");
+    if (!(file instanceof File) || file.size === 0) return { fieldErrors: { logo: "Choose an image." } };
+    if (file.size > MAX_LOGO_BYTES) return { fieldErrors: { logo: "The image is larger than 1 MB." } };
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    const mime = detectImageType(bytes);
+    if (!mime) return { fieldErrors: { logo: "Use a PNG, JPEG or WebP image." } };
+    const { ip } = await requestMeta();
+    await db.$transaction(async (tx) => {
+      await tx.client.update({ where: { id: clientId }, data: { logo: bytes, logoMimeType: mime, logoUpdatedAt: new Date() } });
+      await audit({ actorId: user.id, action: "client.logo.update", entityType: "Client", entityId: clientId, after: { mime, bytes: bytes.length }, ipAddress: ip }, tx);
+    });
+    revalidatePath("/clients");
+    revalidatePath(`/clients/${clientId}`);
+    revalidatePath(`/clients/${clientId}/manage`);
+    return { ok: true, message: "Picture updated." };
+  } catch (e) {
+    return fail(e, "uploadClientLogoAction");
+  }
+}
+
+export async function removeClientLogoAction(_prev: FormState, formData: FormData): Promise<FormState> {
+  try {
+    const user = await authorize("clients.manage");
+    const clientId = z.string().min(1).max(40).parse(formData.get("clientId"));
+    await scopedClient(user, clientId);
+    const { ip } = await requestMeta();
+    await db.$transaction(async (tx) => {
+      await tx.client.update({ where: { id: clientId }, data: { logo: null, logoMimeType: null, logoUpdatedAt: new Date() } });
+      await audit({ actorId: user.id, action: "client.logo.remove", entityType: "Client", entityId: clientId, ipAddress: ip }, tx);
+    });
+    revalidatePath("/clients");
+    revalidatePath(`/clients/${clientId}/manage`);
+    return { ok: true, message: "Picture removed." };
+  } catch (e) {
+    return fail(e, "removeClientLogoAction");
   }
 }

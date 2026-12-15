@@ -14,6 +14,8 @@ export interface ClientDefaults {
   status?: string;
   currency?: string;
   accountManagerId?: string | null;
+  ownerFirstName?: string | null;
+  ownerLastName?: string | null;
   notes?: string | null;
 }
 
@@ -22,6 +24,8 @@ export function ClientFields({ d = {}, managers }: { d?: ClientDefaults; manager
     <>
       <div className="grid gap-3 sm:grid-cols-2">
         <Field name="companyName" label="Company name"><Input id="companyName" name="companyName" defaultValue={d.companyName ?? ""} maxLength={160} required /></Field>
+        <Field name="ownerFirstName" label="Owner first name"><Input id="ownerFirstName" name="ownerFirstName" defaultValue={d.ownerFirstName ?? ""} maxLength={80} /></Field>
+        <Field name="ownerLastName" label="Owner surname"><Input id="ownerLastName" name="ownerLastName" defaultValue={d.ownerLastName ?? ""} maxLength={80} /></Field>
         <Field name="legalName" label="Legal name"><Input id="legalName" name="legalName" defaultValue={d.legalName ?? ""} maxLength={200} /></Field>
         <Field name="industry" label="Industry"><Input id="industry" name="industry" defaultValue={d.industry ?? ""} maxLength={80} /></Field>
         <Field name="website" label="Website"><Input id="website" name="website" type="url" placeholder="https://" defaultValue={d.website ?? ""} maxLength={500} /></Field>

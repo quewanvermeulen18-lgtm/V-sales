@@ -13,7 +13,8 @@ vi.mock("next/cache", () => ({ revalidatePath: () => undefined }));
 
 const { createLeadAction, updateLeadAction, changeLeadStatusAction, assignLeadAction, logLeadActivityAction, setFollowUpAction, importLeadsAction } = await import("@/server/actions/leads");
 const { updateEmployeeAction, saveTeamAction } = await import("@/server/actions/employees");
-const { createClientAction, createClientAgreementAction, saveContactAction, removeContactAction, setAgreementActiveAction } = await import("@/server/actions/clients");
+const { createClientAction, createClientAgreementAction, saveContactAction, removeContactAction, setAgreementActiveAction, updateClientAction, uploadClientLogoAction, removeClientLogoAction } = await import("@/server/actions/clients");
+const { GET: getLogo } = await import("@/app/api/clients/[id]/logo/route");
 const { changePasswordAction } = await import("@/server/actions/account");
 const { resetUserPasswordAction } = await import("@/server/actions/users");
 const { listLeads, getLeadDetail } = await import("@/server/leads");
@@ -196,4 +197,41 @@ describe.skipIf(!hasTestDb)("Phase 2 actions", () => {
     expect(await verifyPassword("New-Password-456", u.passwordHash)).toBe(true);
     expect((await prisma.session.findMany({ where: { userId: setter.user.id } })).map((s) => s.id)).toEqual([keep.id]);
   }, 30_000);
+
+  it("client owner name and profile picture", async () => {
+    currentUser = founder.session;
+    const client = await prisma.client.findFirstOrThrow({ where: { companyName: "Client One" } });
+    expect((await updateClientAction({}, form({ id: client.id, companyName: "Client One", status: "ACTIVE", ownerFirstName: "Thandi", ownerLastName: "Nkosi" }))).ok).toBe(true);
+    expect(await prisma.client.findUniqueOrThrow({ where: { id: client.id }, select: { ownerFirstName: true, ownerLastName: true } })).toEqual({ ownerFirstName: "Thandi", ownerLastName: "Nkosi" });
+
+    const up = (bytes: Uint8Array<ArrayBuffer>, name: string, type: string) => {
+      const f = form({ clientId: client.id });
+      f.set("logo", new File([bytes], name, { type }));
+      return uploadClientLogoAction({}, f);
+    };
+    // An SVG claiming to be a PNG is rejected by its signature.
+    expect((await up(new TextEncoder().encode("<svg onload=alert(1)>"), "x.png", "image/png")).fieldErrors?.logo).toMatch(/PNG, JPEG or WebP/);
+    expect((await up(new Uint8Array(1024 * 1024 + 1).fill(0xff), "big.jpg", "image/jpeg")).fieldErrors?.logo).toMatch(/1 MB/);
+    const png = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3]);
+    expect((await up(png, "logo.png", "image/png")).ok).toBe(true);
+
+    const req = new Request("http://x/api");
+    const res = await getLogo(req, { params: Promise.resolve({ id: client.id }) });
+    expect(res.status).toBe(200);
+    expect(res.headers.get("content-type")).toBe("image/png");
+    expect(new Uint8Array(await res.arrayBuffer())).toEqual(png);
+
+    // Out-of-scope or signed-out users get 404; managers without the client in scope too.
+    currentUser = null;
+    expect((await getLogo(req, { params: Promise.resolve({ id: client.id }) })).status).toBe(404);
+    currentUser = other.session;
+    expect((await getLogo(req, { params: Promise.resolve({ id: client.id }) })).status).toBe(404);
+    currentUser = manager.session;
+    expect((await up(png, "logo.png", "image/png")).error).toMatch(/permission/);
+
+    currentUser = founder.session;
+    expect((await removeClientLogoAction({}, form({ clientId: client.id }))).ok).toBe(true);
+    expect((await getLogo(req, { params: Promise.resolve({ id: client.id }) })).status).toBe(404);
+    expect(await prisma.auditLog.count({ where: { action: { in: ["client.logo.update", "client.logo.remove"] } } })).toBe(2);
+  });
 });

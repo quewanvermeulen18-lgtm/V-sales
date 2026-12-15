@@ -34,6 +34,10 @@ export async function getClientsOverview(user: SessionUser, period: Period) {
       companyName: true,
       industry: true,
       status: true,
+      ownerFirstName: true,
+      ownerLastName: true,
+      logoMimeType: true,
+      logoUpdatedAt: true,
       accountManager: { select: { firstName: true, lastName: true } },
       _count: { select: { campaigns: { where: { status: "ACTIVE" } } } },
     },
@@ -97,6 +101,8 @@ export async function getClientsOverview(user: SessionUser, period: Period) {
       name: c.companyName,
       industry: c.industry,
       status: c.status,
+      ownerName: [c.ownerFirstName, c.ownerLastName].filter(Boolean).join(" ") || null,
+      logoVersion: c.logoMimeType && c.logoUpdatedAt ? c.logoUpdatedAt.getTime() : null,
       accountManager: c.accountManager ? `${c.accountManager.firstName} ${c.accountManager.lastName}`.trim() : null,
       activeCampaigns: c._count.campaigns,
       leads: leads.length,
@@ -136,6 +142,7 @@ export async function getClientDetail(user: SessionUser, clientId: string, perio
   const ctx = await getScopeContext(user);
   const client = await db.client.findFirst({
     where: { AND: [clientWhere(ctx), { id: clientId }] },
+    omit: { logo: true },
     include: {
       accountManager: { select: { firstName: true, lastName: true } },
       contacts: { orderBy: { isPrimary: "desc" }, take: 3 },
@@ -250,6 +257,8 @@ export async function getClientDetail(user: SessionUser, clientId: string, perio
       status: client.status,
       website: client.website,
       accountManager: client.accountManager ? `${client.accountManager.firstName} ${client.accountManager.lastName}`.trim() : null,
+      ownerName: [client.ownerFirstName, client.ownerLastName].filter(Boolean).join(" ") || null,
+      logoVersion: client.logoMimeType && client.logoUpdatedAt ? client.logoUpdatedAt.getTime() : null,
       contacts: client.contacts.map((c) => ({ name: c.name, title: c.title, email: c.email, phone: c.phone, isPrimary: c.isPrimary })),
     },
     kpis: {

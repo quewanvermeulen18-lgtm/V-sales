@@ -209,6 +209,13 @@ model Client {
   accountManagerId String?
   accountManager   Employee?    @relation("ClientAccountManager", fields: [accountManagerId], references: [id], onDelete: SetNull)
   notes            String?
+  /// Business owner shown on the client card
+  ownerFirstName   String?
+  ownerLastName    String?
+  /// Profile picture / logo (PNG, JPEG or WebP, max 1 MB), served by /api/clients/[id]/logo
+  logo             Bytes?
+  logoMimeType     String?
+  logoUpdatedAt    DateTime?    @db.Timestamptz(6)
   createdAt        DateTime     @default(now()) @db.Timestamptz(6)
   updatedAt        DateTime     @updatedAt @db.Timestamptz(6)
 
