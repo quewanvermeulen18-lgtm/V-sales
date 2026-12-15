@@ -19,7 +19,7 @@ export function Topbar({ name, roleName, unread }: { name: string; roleName: str
         )}
       </Link>
       <div className="mx-1 h-6 w-px bg-border" />
-      <div className="flex items-center gap-2.5">
+      <Link href="/account" className="flex items-center gap-2.5 rounded-md px-1 py-0.5 hover:bg-surface-2" title="Your account">
         <div className="flex h-8 w-8 items-center justify-center rounded-full bg-surface-3 text-xs font-semibold">
           {initials(name)}
         </div>
@@ -27,7 +27,7 @@ export function Topbar({ name, roleName, unread }: { name: string; roleName: str
           <div className="text-sm font-medium">{name}</div>
           <div className="text-[11px] text-muted">{roleName}</div>
         </div>
-      </div>
+      </Link>
       <form action={logoutAction}>
         <button type="submit" className="rounded-md p-2 text-muted hover:bg-surface-2 hover:text-fg" aria-label="Sign out" title="Sign out">
           <LogOut className="h-4 w-4" />

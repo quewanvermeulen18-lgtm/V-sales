@@ -80,7 +80,7 @@ export async function createUserAction(_prev: ActionState, formData: FormData): 
       if (v.role !== "CLIENT") {
         const existing = await tx.employee.findUnique({ where: { email: v.email } });
         const employee = existing
-          ? await tx.employee.update({ where: { id: existing.id }, data: { userId: user.id } })
+          ? await tx.employee.update({ where: { id: existing.id }, data: { userId: user.id, position: v.role as EmployeePosition } })
           : await tx.employee.create({
               data: {
                 userId: user.id,
@@ -148,4 +148,35 @@ export async function setUserStatusAction(formData: FormData): Promise<void> {
     );
   });
   revalidatePath("/settings/users");
+}
+
+const ResetSchema = z.object({ userId: z.string().min(1).max(40), password: z.string().max(128) });
+
+/** Sets a new password for another user (e.g. when staff forget theirs). Ends all their sessions. */
+export async function resetUserPasswordAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  try {
+    const actor = await authorize("users.manage");
+    const parsed = ResetSchema.safeParse(Object.fromEntries(formData));
+    if (!parsed.success) return { error: "Invalid request." };
+    const v = parsed.data;
+    if (v.userId === actor.id) return { error: "Change your own password from your account page." };
+    const weak = validatePasswordStrength(v.password);
+    if (weak) return { fieldErrors: { password: weak } };
+    const target = await db.user.findUnique({ where: { id: v.userId }, include: { role: true } });
+    if (!target) return { error: "User not found." };
+    if (!canAssignRole(actor.role, target.role.key as RoleKey)) return { error: "Your role cannot manage this account." };
+    if (isOwnerEmail(target.email)) return { error: "Only the owner can change the owner's password." };
+    const passwordHash = await hashPassword(v.password);
+    const { ip } = await requestMeta();
+    await db.$transaction(async (tx) => {
+      await tx.user.update({ where: { id: v.userId }, data: { passwordHash, failedLoginCount: 0, lockedUntil: null } });
+      await tx.session.deleteMany({ where: { userId: v.userId } });
+      await audit({ actorId: actor.id, action: "user.password_reset", entityType: "User", entityId: v.userId, ipAddress: ip }, tx);
+    });
+    return { ok: true };
+  } catch (e) {
+    if (e instanceof AuthorizationError) return { error: e.message };
+    console.error("resetUserPasswordAction failed", e);
+    return { error: "Could not reset the password. Please try again." };
+  }
 }

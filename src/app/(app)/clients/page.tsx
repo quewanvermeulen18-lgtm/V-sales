@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ChevronRight } from "lucide-react";
+import { ChevronRight, Plus } from "lucide-react";
 import { requirePagePermission } from "@/lib/auth/guards";
 import { isPeriod, PERIODS, type Period } from "@/lib/dates";
 import { formatMoney, formatNumber, formatRate } from "@/lib/format";
@@ -29,7 +29,16 @@ export default async function ClientsPage({ searchParams }: { searchParams: Prom
         eyebrow="Department 04"
         title="Clients"
         description={`How sales are going for every client, ${pl}. Open a client to see who made how many sales for them.`}
-        actions={<PeriodPicker value={period} />}
+        actions={
+          <>
+            <PeriodPicker value={period} />
+            {user.permissions.has("clients.manage") && (
+              <Link href="/clients/new" className="inline-flex h-9 items-center gap-2 rounded-md bg-accent px-4 text-sm font-medium text-white hover:bg-accent-hover">
+                <Plus className="h-4 w-4" /> New client
+              </Link>
+            )}
+          </>
+        }
       />
 
       {totals && (

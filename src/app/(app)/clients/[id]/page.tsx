@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, Settings2 } from "lucide-react";
 import { requirePagePermission } from "@/lib/auth/guards";
 import { isPeriod, PERIODS, type Period } from "@/lib/dates";
 import { formatDateTime, formatMoney, formatNumber, formatRate } from "@/lib/format";
@@ -45,7 +45,7 @@ export default async function ClientDetailPage({
         eyebrow={[d.client.industry, d.client.country].filter(Boolean).join(" · ") || "Client"}
         title={d.client.name}
         description={`Sales results for ${d.client.name}, ${pl}.${d.client.accountManager ? ` Account manager: ${d.client.accountManager}.` : ""}`}
-        actions={<><Badge tone={CLIENT_STATUS_TONE[d.client.status]}>{d.client.status.toLowerCase()}</Badge><PeriodPicker value={period} /></>}
+        actions={<><Badge tone={CLIENT_STATUS_TONE[d.client.status]}>{d.client.status.toLowerCase()}</Badge><PeriodPicker value={period} />{user.permissions.has("clients.manage") && <Link href={`/clients/${d.client.id}/manage`} className="inline-flex h-9 items-center gap-2 rounded-md border border-border-strong bg-surface-2 px-4 text-sm font-medium hover:bg-surface-3"><Settings2 className="h-4 w-4" /> Manage</Link>}</>}
       />
 
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4 xl:grid-cols-8">

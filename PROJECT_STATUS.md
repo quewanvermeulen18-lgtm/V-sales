@@ -1,14 +1,14 @@
 # Project Status — V Sales Command Center
 
-_Last updated: 2026-12-15 · Current phase: **Phase 1 complete**, Phase 2 next_
+_Last updated: 2026-12-15 · Current phase: **Phase 2 complete**, Phase 3 next_
 
 ## Roadmap
 
 | Phase | Scope | Status |
 |---|---|---|
 | 1 Foundation | Assessment, architecture, database, auth, permissions, design system, navigation, Command Center | ✅ Done |
-| 2 Core operations | CRM & leads, employee management, client management | ⏭ Next |
-| 3 Sales operations | Campaigns, appointments, pipeline board, deals, targets | Planned |
+| 2 Core operations | CRM & leads, employee management, client management | ✅ Done |
+| 3 Sales operations | Campaigns, appointments, pipeline board, deals, targets | ⏭ Next |
 | 4 Financial operations | Revenue, commission engine, payments, expenses, P&L, FX | Planned |
 | 5 Analytics | Performance centre, leaderboards, reports, comparisons | Planned |
 | 6 AI & automation | AI assistant (DB tool calls), automation engine, notifications, summaries, integrations API | Planned |
@@ -31,6 +31,10 @@ _Last updated: 2026-12-15 · Current phase: **Phase 1 complete**, Phase 2 next_
   - Employees: top closers, top setters, per-employee activity table, active targets with actuals, outstanding/overdue tasks.
   - Activity feed: new clients, leads, employees, appointments, deals, payments, unread notifications.
 - **Clients sales reporting** (Department 04, live): sales by client (leads, appointments, sales, close rate, sales value, agency revenue, outstanding, top closer) with period picker; client detail page showing who made how many sales for that client (closed, value, close rate, appointments set, sales set up), monthly sales trend, campaigns, recent sales, contacts. Scoped per role; finance columns only with `finance.view`.
+- **CRM & Leads** (Department 03, Phase 2): lead list with pipeline-stage tabs, search (name, email, phone, company), owner / campaign filters, sorting, pagination and a "Follow-ups due" view; create and edit leads; lead page with contact details, pipeline stage changes (Lost requires a reason), assignment (with a notification to the new owner), activity logging (call, email, WhatsApp, SMS, meeting, note), follow-up reminder in agency time, and full history. Duplicate detection on normalised email and phone across the whole agency (blocked unless confirmed). CSV import (up to 2 MB / 5,000 rows, loose header matching, comma or semicolon) that skips duplicates against the database and within the file and reports invalid rows. All actions are permission- and row-scope-checked on the server and audited.
+- **Sales Operations** (Department 02, Phase 2): team directory with search and filters (position, team, status), open leads and deals set / closed this month; add employees without a login; employee profile with stats, login status, direct reports, campaigns; edit profile, manager (reporting loops blocked), team, status (terminating also disables the login and ends sessions); team create / edit.
+- **Client management** (Phase 2): create clients, edit profile, contacts (primary contact, add / edit / remove, removal kept in the audit log), contracts (status, dates, document link, terms), client commission agreements (percentage, fixed, tiered with validated bands). Agreement terms are immutable once created; end one and add a new one to change terms.
+- **Accounts**: change your own password (signs out other devices); administrators can set a new password for staff from Users & Access. The owner account cannot be disabled, terminated or have its password set by others.
 - **Executive Office** page: system-wide counts, failed sign-ins (24h), department delivery status, latest system events.
 - **Client Portal**: client users see only their own company, campaigns and results.
 - **Notifications** page with mark-all-read.
@@ -41,15 +45,16 @@ _Last updated: 2026-12-15 · Current phase: **Phase 1 complete**, Phase 2 next_
 
 ## In development
 
-- Nothing in progress. Phase 2 starts next.
+- Nothing in progress. Phase 3 starts next.
 
 ## Outstanding (next phases)
 
-- Phase 2: CRM lead list/detail, create/edit, assignment, CSV import with duplicate detection, activity logging, follow-up reminders; employee profiles CRUD, teams; client create/edit, contacts, contracts, commission agreements (client sales reporting is already live).
 - Phase 3: campaign dashboards & comparison, appointment calendar, pipeline board, deal capture, targets CRUD.
 - Phase 4: commission engine (percentage / fixed / tiered, splits, overrides, PENDING→PAID workflow UI), invoices, payments, expenses, P&L, forecasts, FX rates.
 - Phase 5–7 as per roadmap.
-- Change-password / forgot-password flow (needs an email provider) — Phase 2.
+- Self-service forgot-password by email (needs an email provider); admins can set passwords meanwhile.
+- Follow-up reminders are shown in the CRM; push / email reminders come with the automation engine (Phase 6).
+- Employee commission agreements (setter / closer / override) are managed with the commission engine in Phase 4.
 - Two-factor authentication — Phase 7.
 
 ## Known bugs / limitations
@@ -64,6 +69,7 @@ _Last updated: 2026-12-15 · Current phase: **Phase 1 complete**, Phase 2 next_
 | Date | Migration | Change |
 |---|---|---|
 | 2026-12-15 | `20261215060529_init` | Initial schema (see docs/DATABASE.md) |
+| 2026-12-15 | none | Phase 2 needed no schema change (all tables existed). Config: Server Actions body limit raised to 3 MB for CSV imports. |
 
 ## Technical decisions
 

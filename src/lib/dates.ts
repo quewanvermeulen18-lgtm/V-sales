@@ -110,3 +110,31 @@ export function rangeFilter(r: DateRange) {
 export function hoursAgo(hours: number, now = new Date()): Date {
   return new Date(now.getTime() - hours * 3_600_000);
 }
+
+/** UTC instant of wall-clock y-m-d h:min in tz. */
+export function zonedDateTime(y: number, m: number, d: number, h: number, min: number, tz: string): Date {
+  let guess = Date.UTC(y, m - 1, d, h, min);
+  for (let i = 0; i < 2; i++) {
+    const p = zonedParts(new Date(guess), tz);
+    const asUtc = Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute, p.second);
+    guess -= asUtc - Date.UTC(y, m - 1, d, h, min);
+  }
+  return new Date(guess);
+}
+
+/** Parses an <input type="datetime-local"> value as wall time in tz. Null when invalid. */
+export function parseLocalDateTime(value: string, tz = agencyTimezone()): Date | null {
+  const m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/.exec(value.trim());
+  if (!m) return null;
+  const [y, mo, d, h, mi] = m.slice(1).map(Number) as [number, number, number, number, number];
+  if (mo < 1 || mo > 12 || d < 1 || d > 31 || h > 23 || mi > 59) return null;
+  return zonedDateTime(y, mo, d, h, mi, tz);
+}
+
+/** Formats an instant as a datetime-local value in tz. */
+export function toLocalDateTimeInput(date: Date | null | undefined, tz = agencyTimezone()): string {
+  if (!date) return "";
+  const p = zonedParts(date, tz);
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${p.year}-${pad(p.month)}-${pad(p.day)}T${pad(p.hour)}:${pad(p.minute)}`;
+}
