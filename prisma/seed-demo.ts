@@ -83,9 +83,9 @@ async function main() {
 
   // ── Clients, contracts, agreements, campaigns ──
   const clientDefs = [
-    { name: "Demo Apex Coaching", industry: "Coaching", rate: 20 },
-    { name: "Demo Summit Solar", industry: "Renewable energy", rate: 12 },
-    { name: "Demo Northwind SaaS", industry: "Software", rate: 15 },
+    { name: "Demo Apex Coaching", industry: "Coaching", rate: 20, owner: ["Lerato", "Dube"] },
+    { name: "Demo Summit Solar", industry: "Renewable energy", rate: 12, owner: ["Pieter", "van Wyk"] },
+    { name: "Demo Northwind SaaS", industry: "Software", rate: 15, owner: ["Hannah", "Cole"] },
   ];
   const clients = [];
   for (const [i, c] of clientDefs.entries()) {
@@ -94,6 +94,8 @@ async function main() {
       data: {
         companyName: c.name,
         industry: c.industry,
+        ownerFirstName: c.owner[0],
+        ownerLastName: c.owner[1],
         email: `hello@${c.name.toLowerCase().replace(/[^a-z]/g, "")}.test`,
         country: pick(["ZA", "GB", "US"]),
         status: "ACTIVE",
