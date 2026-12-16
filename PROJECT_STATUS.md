@@ -1,6 +1,6 @@
 # Project Status — V Sales Command Center
 
-_Last updated: 2026-12-16 · Current phase: **Phase 3 complete**, Phase 4 next_
+_Last updated: 2026-12-16 · Current phase: **Phase 4 complete**, Phase 5 next_
 
 ## Roadmap
 
@@ -9,8 +9,8 @@ _Last updated: 2026-12-16 · Current phase: **Phase 3 complete**, Phase 4 next_
 | 1 Foundation | Assessment, architecture, database, auth, permissions, design system, navigation, Command Center | ✅ Done |
 | 2 Core operations | CRM & leads, employee management, client management | ✅ Done |
 | 3 Sales operations | Campaigns, appointments, pipeline board, deals, targets | ✅ Done |
-| 4 Financial operations | Revenue, commission engine, payments, expenses, P&L, FX | ⏭ Next |
-| 5 Analytics | Performance centre, leaderboards, reports, comparisons | Planned |
+| 4 Financial operations | Revenue, commission engine, payments, expenses, P&L, FX | ✅ Done |
+| 5 Analytics | Performance centre, leaderboards, reports, comparisons | ⏭ Next |
 | 6 AI & automation | AI assistant (DB tool calls), automation engine, notifications, summaries, integrations API | Planned |
 | 7 Production | Security testing, performance, mobile polish, error monitoring, deployment | Planned |
 
@@ -40,6 +40,13 @@ _Last updated: 2026-12-16 · Current phase: **Phase 3 complete**, Phase 4 next_
 - **Pipeline board** (Sales desk, Phase 3): kanban by lead stage with counts and estimated value per column, filters by campaign and owner. Move cards by drag and drop or with each card's "Move to" menu (works on touch and keyboard). Moving to Lost asks for a reason; moving to Won opens Record a sale for users who can record deals. Moves use the same server action as the lead page (scope, history, audit).
 - **Deals** (Sales desk, Phase 3): record a sale from a lead (sale value, currency, close date, setter and closer credit). Agency revenue is calculated from the client's active agreement (percentage of sale value, fixed fee in the same currency, or marginal tiers) and can be overridden; it can't exceed the sale value. The lead becomes Won and the sale starts as Pending confirmation. Workflow: Pending → Confirmed / Cancelled, Confirmed → Refunded / Cancelled, with a reason for cancellations and refunds. Closers can cancel their own pending sale but only managers and admins can confirm or refund. Figures are editable only while pending. Cancelling or refunding voids unpaid commissions and is refused if a commission was already paid. Deal list with status tabs, search, period, totals; deal page with commissions (scoped) and history from the audit log.
 - **Targets** (Sales desk, Phase 3): targets for a person, team, campaign or the whole agency, on any of 7 metrics and 5 period lengths. Progress is computed live from deals, appointments and activities (never typed in), with pace (on track / behind / hit / missed). Current / upcoming / past views. Created and removed by users with employee management (audited); everyone with performance access sees the targets in their scope.
+- **Commission engine** (Financial Centre, Phase 4): confirming a sale creates PENDING commission records from the staff agreements in force on the close date: the setter's and closer's, plus a manager override for each of their managers who isn't credited on the sale. Percentage, fixed (same currency only) and marginal tiered terms, on sale value or agency revenue. Missing agreements are reported in the confirmation message, never silently skipped; "Check for missing commissions" on a confirmed sale adds any record that's missing without changing existing ones.
+- **Commission workflow**: Pending → Verified (managers for their team, operations) → Approved (admins, founder) → Payable (founder) → Paid, single or bulk. Nobody moves their own commission forward, and the verifier can't also approve. Paid is only reachable through a payout: one OUTGOING payment per person and currency that marks exactly those records paid in the same transaction (database CHECK still blocks PAID without a payment). Unpaid commissions can be voided with a reason. Setters and closers see only their own records.
+- **Staff commission agreements**: add setter / closer / manager-override agreements (percentage, fixed, tiered), end them; terms are immutable and overlapping agreements for the same person and role are refused.
+- **Invoices and client payments**: create invoices from a confirmed sale (agency revenue filled in, one live invoice per sale) or for other fees, numbered INV-YYYY-0001; draft → sent; record payments (row-locked so payments recorded at the same time can't overpay), status Part paid / Paid / Overdue (overdue shown from the due date automatically); void only without payments. Invoice page with payments and audit history.
+- **Expenses**: record and edit (before/after kept in the audit log), categories, links to a campaign or client, totals per category and period.
+- **Exchange rates**: manual rates per currency and date; reports convert with the latest rate on or before each amount's date and list anything without a rate separately (never guessed). Stored amounts are never converted.
+- **Financial Centre overview**: cash received, expenses, commission paid out and net profit for the chosen period; outstanding and overdue invoices; 6-month profit-and-loss chart with net per month; revenue by client and by campaign; commissions by stage; next-30-days view (invoices falling due, approved and payable commission) labelled as expected.
 - **Accounts**: change your own password (signs out other devices); administrators can set a new password for staff from Users & Access. The owner account cannot be disabled, terminated or have its password set by others.
 - **Executive Office** page: system-wide counts, failed sign-ins (24h), department delivery status, latest system events.
 - **Client Portal**: client users see only their own company, campaigns and results.
@@ -51,22 +58,22 @@ _Last updated: 2026-12-16 · Current phase: **Phase 3 complete**, Phase 4 next_
 
 ## In development
 
-- Nothing in progress. Phase 4 (financial operations) starts next.
+- Nothing in progress. Phase 5 (analytics) starts next.
 
 ## Outstanding (next phases)
 
-- Phase 4: commission engine (percentage / fixed / tiered, splits, overrides, PENDING→PAID workflow UI), invoices, payments, expenses, P&L, forecasts, FX rates.
 - Phase 5–7 as per roadmap.
 - Self-service forgot-password by email (needs an email provider); admins can set passwords meanwhile.
 - Follow-up reminders are shown in the CRM; push / email reminders come with the automation engine (Phase 6).
-- Employee commission agreements (setter / closer / override) are managed with the commission engine in Phase 4.
+- Invoice email delivery and PDF export (needs an email provider; integrations phase). "Mark as sent" records the status only.
 - Two-factor authentication — Phase 7.
 - Appointment calendar sync (Google / Outlook) and reminders: integrations in Phase 6. `Appointment.externalEventId` is ready for it.
-- Commission records are generated from confirmed deals by the Phase 4 commission engine; clawbacks for paid commissions on refunded deals are Phase 4 too.
+- Clawbacks: refunding a sale with a paid commission is still refused; a clawback flow (negative adjustment against the next payout) needs a decision on policy.
+- Automatic exchange-rate feeds (manual entry for now; a free feed can be added in the integrations phase).
 
 ## Known bugs / limitations
 
-- Multi-currency totals are not converted; non-base-currency amounts are shown separately as "not converted".
+- The Command Center dashboard still totals only the base currency (with others listed separately); the Financial Centre converts with the manual exchange rates.
 - Login rate limiting per IP is in-memory (per server instance). DB account lockout is the durable control. Move to Redis/Upstash if running many instances.
 - `PerformanceRecord` rollups are not yet produced (automation engine is Phase 6); the dashboard computes from source tables directly.
 - Sliding session expiry extends the DB session but not the cookie's expiry until the next sign-in (max 12 h cookie).
@@ -78,6 +85,7 @@ _Last updated: 2026-12-16 · Current phase: **Phase 3 complete**, Phase 4 next_
 | 2026-12-15 | `20261215060529_init` | Initial schema (see docs/DATABASE.md) |
 | 2026-12-15 | none | Phase 2 needed no schema change (all tables existed). Config: Server Actions body limit raised to 3 MB for CSV imports. |
 | 2026-12-16 | none | Phase 3 needed no schema change (Campaign, Appointment, Opportunity, Deal and Target existed). |
+| 2026-12-16 | `20261216210736_exchange_rates` | Additive: new `ExchangeRate` table (currency, rate to base, effective date, unique per currency and date, CHECK rate > 0 and ISO code). No existing data changed. Demo seed expense categories now use fixed keys (SOFTWARE, ADVERTISING, CONTRACTORS); older free-text categories still display as typed. |
 | 2026-12-15 | `20261215131916_client_owner_and_logo` | Additive: `Client.ownerFirstName`, `ownerLastName`, `logo` (bytea), `logoMimeType`, `logoUpdatedAt`, with a CHECK allowing only PNG/JPEG/WebP up to 1 MB. No data changed. |
 
 ## Technical decisions
@@ -98,6 +106,10 @@ _Last updated: 2026-12-16 · Current phase: **Phase 3 complete**, Phase 4 next_
 | A rescheduled appointment stays as a record | Show-rate and setter history stay truthful; the new time is a new row |
 | Closers can't confirm or refund their own sales | Separation of duties: confirmation unlocks commissions |
 | Deal figures lock once confirmed | Commissions and reports never change under people's feet |
+| Commissions use the agreement in force on the close date, records start PENDING | Reproducible amounts; a human checks every record before money moves |
+| Separation of duties in the commission workflow | No one advances their own money; verify and approve are different people |
+| Payouts pay everything payable per person and currency in one payment | The payment always equals the records it settles |
+| Manual exchange rates, conversion only at report time | No paid FX service; stored amounts stay as transacted |
 
 ## Testing status
 
@@ -105,13 +117,14 @@ _Last updated: 2026-12-16 · Current phase: **Phase 3 complete**, Phase 4 next_
 |---|---|
 | Unit (permissions, scope rules, role hierarchy, navigation, passwords, sessions, lockout, rate limit, encryption, timezone periods, formatting, lead normalisation / CSV / tiers, sales-ops rules: stage advance, deal workflow, agency revenue, target periods and pace) | Passing |
 | DB integration on real Postgres (constraints, audit, dashboard and client numbers, Phase 2 actions, Phase 3 actions: campaigns, members, booking, outcomes, reschedule, pipeline scope, deals and revenue suggestion, confirmation rules, refunds and commission voiding, campaign metrics, targets and visibility) | Passing |
-| Total | 100 tests in 11 files |
+| DB integration, Phase 4 (agreements and overlaps, commission generation incl. overrides and idempotency, scope, separation of duties, payable permission, payout, void rules, invoice numbering / duplicates / overpayment incl. concurrent payments / draft and void rules, expenses audit, FX and overview totals) | Passing |
+| Total | 132 tests in 13 files |
 | Browser (Playwright, production build): Phase 3 flows as admin (campaign create + member, lead → book → reschedule → record sale → confirm, pipeline menu and drag moves, target create), setter and closer restrictions (404s, no confirm button), mobile overflow on all new pages | 35 / 35 checks passing (manual script, not yet in CI) |
+| Browser (Playwright, production build): Phase 4 as founder (overview, payout with confirmation, invoice from a sale + partial payment, expense, FX rate, agreement form), setter (only own commissions, no invoices), manager bulk verify, mobile overflow, no console errors | 27 / 27 checks passing |
 | Lint / typecheck / production build | Passing |
 
 ## Next development tasks
 
-1. Commission engine: generate setter / closer / override commissions from confirmed deals using employee agreements; PENDING → VERIFIED → APPROVED → PAYABLE → PAID with a recorded payment.
-2. Invoices to clients and incoming payments (cash-basis revenue).
-3. Expenses (linked to campaigns), P&L, forecasts.
-4. Exchange rates for multi-currency reporting.
+1. Performance centre: leaderboards for setters and closers, conversion funnels per person / team / campaign.
+2. Reports with period comparisons and CSV export.
+3. Daily `PerformanceRecord` rollups for fast history.

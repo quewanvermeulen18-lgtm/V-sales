@@ -7,7 +7,7 @@ import { dateInput } from "@/lib/forms";
 import { DEAL_STATUS_LABELS, isDealEditable, nextDealStatuses } from "@/lib/sales-ops";
 import { DEAL_STATUS_TONE } from "@/lib/status-tones";
 import { clientAgreementTerms, creditableEmployees, getDealDetail } from "@/server/deals";
-import { setDealStatusAction, updateDealAction } from "@/server/actions/deals";
+import { generateDealCommissionsAction, setDealStatusAction, updateDealAction } from "@/server/actions/deals";
 import { ActionForm, Field } from "@/components/forms/form";
 import { DealFields } from "@/components/deals/deal-fields";
 import { PageHeader } from "@/components/ui/page-header";
@@ -61,7 +61,7 @@ export default async function DealPage({ params }: { params: Promise<{ id: strin
         <div className="space-y-5">
           {user.permissions.has("commissions.view") && (
             <Card>
-              <CardHeader title="Commissions" description="Generated and paid in the Financial Centre." />
+              <CardHeader title="Commissions" description="Created when the sale is confirmed; approved and paid in the Financial Centre." action={<Link href="/finance/commissions" className="text-xs text-accent hover:underline">Open</Link>} />
               {d.commissions.length === 0 ? (
                 <CardBody><p className="text-xs text-muted">No commission records for this sale yet.</p></CardBody>
               ) : (
@@ -74,6 +74,14 @@ export default async function DealPage({ params }: { params: Promise<{ id: strin
                     </li>
                   ))}
                 </ul>
+              )}
+              {d.status === "CONFIRMED" && user.permissions.has("finance.manage") && (
+                <div className="border-t border-border px-5 py-3">
+                  <ActionForm action={generateDealCommissionsAction} submitLabel="Check for missing commissions" pendingLabel="Checking…" submitVariant="secondary" inlineSubmit>
+                    <input type="hidden" name="id" value={d.id} />
+                    <p className="flex-1 text-xs text-muted">Creates any record that is missing, e.g. after adding an agreement. Existing records never change.</p>
+                  </ActionForm>
+                </div>
               )}
             </Card>
           )}
