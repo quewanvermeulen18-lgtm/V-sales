@@ -122,7 +122,20 @@ export function SalesTrendChart({
             <YAxis tickLine={false} axisLine={false} width={56} tickFormatter={(v) => money(v, currency)} {...AXIS} />
             <Tooltip cursor={{ fill: "rgba(255,255,255,0.04)" }} content={<ChartTooltip currency={currency} />} />
             <Bar isAnimationActive={false} dataKey="value" name="Sales value" fill={SERIES.revenue} radius={[4, 4, 0, 0]} maxBarSize={36}>
-              <LabelList dataKey="deals" position="top" fill="#9198a1" fontSize={11} formatter={(v: unknown) => (Number(v) === 1 ? "1 deal" : Number(v) ? `${v} deals` : "")} />
+              <LabelList
+                dataKey="deals"
+                content={(props) => {
+                  // Custom <text> so narrow bars don't wrap the label onto two lines.
+                  const { x, y, width, value } = props as { x?: number | string; y?: number | string; width?: number | string; value?: unknown };
+                  const n = Number(value);
+                  if (!n) return null;
+                  return (
+                    <text x={Number(x) + Number(width) / 2} y={Number(y) - 6} textAnchor="middle" fill="#9198a1" fontSize={11}>
+                      {n === 1 ? "1 deal" : `${n} deals`}
+                    </text>
+                  );
+                }}
+              />
             </Bar>
           </BarChart>
         </ResponsiveContainer>

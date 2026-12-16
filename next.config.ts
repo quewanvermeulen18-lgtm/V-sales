@@ -19,7 +19,13 @@ const nextConfig: NextConfig = {
   // Every page in the Command Center is per-user and permission-scoped, so we
   // render dynamically on each request instead of using Cache Components.
   poweredByHeader: false,
-  ...(allowedOrigins.length ? { experimental: { serverActions: { allowedOrigins } } } : {}),
+  experimental: {
+    serverActions: {
+      // CSV lead imports accept files up to 2 MB.
+      bodySizeLimit: "3mb",
+      ...(allowedOrigins.length ? { allowedOrigins } : {}),
+    },
+  },
   serverExternalPackages: ["@prisma/client", "bcryptjs"],
   async headers() {
     return [{ source: "/:path*", headers: securityHeaders }];

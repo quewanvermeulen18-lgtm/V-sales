@@ -17,7 +17,7 @@ changes (dropping columns/tables, data rewrites) need founder approval first.
 |---|---|---|
 | Identity | `User`, `Session`, `Role`, `Permission`, `RolePermission` | Users have exactly one role. CLIENT users carry `clientId`. Sessions store only a token hash |
 | Organisation | `Employee`, `Team` | Employee ↔ User 1:1 (optional). `managerId` self-relation; team has a manager |
-| Clients | `Client`, `ClientContact`, `Contract` | |
+| Clients | `Client`, `ClientContact`, `Contract` | `Client` holds the owner name and an optional picture (bytea, PNG/JPEG/WebP ≤ 1 MB by CHECK), served by `/api/clients/[id]/logo` with scope checks. |
 | Campaigns | `Campaign`, `CampaignMember` | Many campaigns per client; employees assigned via `CampaignMember` |
 | CRM | `Lead`, `LeadActivity`, `Appointment`, `Opportunity`, `Deal` | Pipeline status on `Lead`; `Opportunity` = closer's working record; `Deal` = the closed **sale** |
 | Commissions | `CommissionAgreement`, `CommissionTier`, `CommissionRecord` | Agreements for clients (what they pay us) and employees (setter, closer, manager override, management). Types: percentage, fixed, tiered |

@@ -1,4 +1,5 @@
 import { isOwnerEmail } from "@/lib/owner";
+import { ResetPasswordForm } from "./reset-password-form";
 import type { Metadata } from "next";
 import { requirePagePermission } from "@/lib/auth/guards";
 import { db } from "@/lib/db";
@@ -77,6 +78,7 @@ export default async function UsersPage() {
                             </Button>
                           </form>
                         )}
+                        {manageable && <ResetPasswordForm userId={u.id} name={u.name} />}
                       </td>
                     </tr>
                   );

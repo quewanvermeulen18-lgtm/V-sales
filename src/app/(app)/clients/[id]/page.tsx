@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, Settings2 } from "lucide-react";
 import { requirePagePermission } from "@/lib/auth/guards";
 import { isPeriod, PERIODS, type Period } from "@/lib/dates";
 import { formatDateTime, formatMoney, formatNumber, formatRate } from "@/lib/format";
@@ -14,6 +14,7 @@ import { Badge } from "@/components/ui/badge";
 import { Empty } from "@/components/ui/empty";
 import { PeriodPicker } from "@/components/dashboard/period-picker";
 import { SalesTrendChart } from "@/components/dashboard/charts";
+import { ClientAvatar } from "@/components/clients/client-avatar";
 
 export const metadata: Metadata = { title: "Client" };
 
@@ -41,12 +42,17 @@ export default async function ClientDetailPage({
       <Link href={`/clients?period=${period}`} className="inline-flex items-center gap-1.5 text-xs text-muted hover:text-fg">
         <ArrowLeft className="h-3.5 w-3.5" /> All clients
       </Link>
+      <div className="flex items-start gap-4">
+        <ClientAvatar id={d.client.id} name={d.client.name} version={d.client.logoVersion} size={72} className="mt-1 hidden sm:flex" />
+        <div className="min-w-0 flex-1">
       <PageHeader
         eyebrow={[d.client.industry, d.client.country].filter(Boolean).join(" · ") || "Client"}
         title={d.client.name}
-        description={`Sales results for ${d.client.name}, ${pl}.${d.client.accountManager ? ` Account manager: ${d.client.accountManager}.` : ""}`}
-        actions={<><Badge tone={CLIENT_STATUS_TONE[d.client.status]}>{d.client.status.toLowerCase()}</Badge><PeriodPicker value={period} /></>}
+        description={`${d.client.ownerName ? `Owner: ${d.client.ownerName}. ` : ""}Sales results for ${d.client.name}, ${pl}.${d.client.accountManager ? ` Account manager: ${d.client.accountManager}.` : ""}`}
+        actions={<><Badge tone={CLIENT_STATUS_TONE[d.client.status]}>{d.client.status.toLowerCase()}</Badge><PeriodPicker value={period} />{user.permissions.has("clients.manage") && <Link href={`/clients/${d.client.id}/manage`} className="inline-flex h-9 items-center gap-2 rounded-md border border-border-strong bg-surface-2 px-4 text-sm font-medium hover:bg-surface-3"><Settings2 className="h-4 w-4" /> Manage</Link>}</>}
       />
+        </div>
+      </div>
 
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4 xl:grid-cols-8">
         <Stat label="Leads" value={formatNumber(k.leads)} hint={`${formatNumber(k.qualified)} qualified`} />
