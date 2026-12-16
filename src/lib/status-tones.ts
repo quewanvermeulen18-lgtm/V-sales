@@ -15,3 +15,5 @@ export const LEAD_STATUS_TONE: Record<string, Tone> = {
 };
 export const EMPLOYMENT_STATUS_TONE: Record<string, Tone> = { ACTIVE: "success", ONBOARDING: "accent", ON_LEAVE: "warning", TERMINATED: "danger" };
 export const CONTRACT_STATUS_TONE: Record<string, Tone> = { ACTIVE: "success", DRAFT: "neutral", EXPIRED: "warning", TERMINATED: "danger" };
+export const APPOINTMENT_STATUS_TONE: Record<string, Tone> = { SCHEDULED: "accent", COMPLETED: "success", NO_SHOW: "danger", CANCELLED: "neutral", RESCHEDULED: "neutral" };
+export const TARGET_PACE_TONE: Record<string, Tone> = { done: "success", "on-track": "accent", behind: "warning", "not-started": "neutral", ended: "danger" };

@@ -142,10 +142,16 @@ export async function getLeadDetail(user: SessionUser, id: string) {
         },
       },
       tasks: { where: { status: { in: ["OPEN", "IN_PROGRESS"] } }, orderBy: { dueAt: "asc" }, select: { id: true, title: true, dueAt: true, status: true } },
+      opportunity: { select: { deal: { select: { id: true, title: true, status: true, dealValue: true, currency: true, closedAt: true } } } },
     },
   });
   if (!lead) return null;
-  return { ...lead, estimatedValue: lead.estimatedValue === null ? null : Number(lead.estimatedValue) };
+  const deal = lead.opportunity?.deal ?? null;
+  return {
+    ...lead,
+    estimatedValue: lead.estimatedValue === null ? null : Number(lead.estimatedValue),
+    deal: deal ? { ...deal, dealValue: Number(deal.dealValue) } : null,
+  };
 }
 
 /** True when the lead exists and is inside the user's data scope. */

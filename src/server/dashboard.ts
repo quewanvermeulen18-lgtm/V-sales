@@ -13,6 +13,7 @@ import {
   leadWhere,
 } from "@/lib/rbac/scope-rules";
 import { lastMonths, periodRange, rangeFilter, type Period } from "@/lib/dates";
+import { computeTargetActual } from "@/server/targets";
 
 /**
  * Command Center metrics. Every number here is computed from database rows at
@@ -306,16 +307,16 @@ async function getTopPerformers(dw: Prisma.DealWhereInput, inRange: DateFilter) 
 
 /**
  * Targets whose period contains today, with actuals computed from records.
- * Supported here: REVENUE (closed deal value), DEALS_CLOSED, APPOINTMENTS_BOOKED,
- * QUALIFIED_LEADS, CALLS_MADE. Other metrics show the target without an actual.
+ * Actuals come from computeTargetActual (src/server/targets.ts).
  */
 async function getTargetProgress(ew: Prisma.EmployeeWhereInput) {
-  const today = new Date();
+  const now = new Date();
+  const today = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
   const targets = await db.target.findMany({
     where: {
       periodStart: { lte: today },
       periodEnd: { gte: today },
-      OR: [{ employee: { is: ew } }, { teamId: { not: null } }, { employeeId: null, teamId: null, campaignId: null }],
+      OR: [{ employee: { is: ew } }, { team: { members: { some: ew } } }, { employeeId: null, teamId: null, campaignId: null }],
     },
     include: {
       employee: { select: { firstName: true, lastName: true, userId: true } },
@@ -325,74 +326,9 @@ async function getTargetProgress(ew: Prisma.EmployeeWhereInput) {
     take: 12,
   });
 
-  const base = baseCurrency();
   return Promise.all(
     targets.map(async (t) => {
-      const employeeIds = t.employeeId ? [t.employeeId] : t.team ? t.team.members.map((m) => m.id) : null;
-      const window = { gte: t.periodStart, lte: new Date(t.periodEnd.getTime() + 86_400_000 - 1) };
-      const byPerson = <T,>(fn: (ids: string[]) => T) => (employeeIds ? fn(employeeIds) : undefined);
-      let actual: number | null = null;
-      switch (t.metric) {
-        case "REVENUE": {
-          const r = await db.deal.aggregate({
-            where: {
-              closedAt: window,
-              currency: base,
-              status: { notIn: ["CANCELLED", "REFUNDED"] },
-              ...(employeeIds ? { OR: [{ closerId: { in: employeeIds } }, { setterId: { in: employeeIds } }] } : {}),
-            },
-            _sum: { dealValue: true },
-          });
-          actual = Number(r._sum.dealValue ?? 0);
-          break;
-        }
-        case "DEALS_CLOSED":
-          actual = await db.deal.count({
-            where: {
-              closedAt: window,
-              status: { notIn: ["CANCELLED", "REFUNDED"] },
-              ...(byPerson((ids) => ({ OR: [{ closerId: { in: ids } }, { setterId: { in: ids } }] })) ?? {}),
-            },
-          });
-          break;
-        case "APPOINTMENTS_BOOKED":
-          actual = await db.appointment.count({
-            where: { createdAt: window, ...(byPerson((ids) => ({ setterId: { in: ids } })) ?? {}) },
-          });
-          break;
-        case "APPOINTMENTS_ATTENDED":
-          actual = await db.appointment.count({
-            where: {
-              scheduledAt: window,
-              status: "COMPLETED",
-              ...(byPerson((ids) => ({ OR: [{ setterId: { in: ids } }, { closerId: { in: ids } }] })) ?? {}),
-            },
-          });
-          break;
-        case "CALLS_MADE": {
-          const userIds = employeeIds
-            ? (await db.employee.findMany({ where: { id: { in: employeeIds } }, select: { userId: true } }))
-                .map((e) => e.userId)
-                .filter((x): x is string => !!x)
-            : null;
-          actual = await db.leadActivity.count({
-            where: { type: "CALL", createdAt: window, ...(userIds ? { actorId: { in: userIds } } : {}) },
-          });
-          break;
-        }
-        case "QUALIFIED_LEADS":
-          actual = await db.leadActivity.count({
-            where: {
-              type: "STATUS_CHANGE",
-              createdAt: window,
-              metadata: { path: ["to"], equals: "QUALIFIED" },
-              ...(employeeIds ? { lead: { ownerId: { in: employeeIds } } } : {}),
-            },
-          });
-          break;
-        default:
-          actual = null;
-      }
+      const actual: number | null = await computeTargetActual(t);
       return {
         id: t.id,
         label: t.employee

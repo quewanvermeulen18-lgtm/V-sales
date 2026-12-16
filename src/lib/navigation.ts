@@ -24,6 +24,15 @@ export const NAVIGATION: NavSection[] = [
     ],
   },
   {
+    title: "Sales desk",
+    items: [
+      { href: "/pipeline", label: "Pipeline", icon: "Kanban", anyOf: ["leads.view"] },
+      { href: "/appointments", label: "Appointments", icon: "CalendarClock", anyOf: ["appointments.view"] },
+      { href: "/deals", label: "Deals", icon: "Handshake", anyOf: ["deals.view"] },
+      { href: "/targets", label: "Targets", icon: "Target", anyOf: ["performance.view"] },
+    ],
+  },
+  {
     title: "Departments",
     items: [
       { href: "/executive", code: "01", label: "Executive Office", icon: "Crown", anyOf: ["executive.view"], phase: 1 },
