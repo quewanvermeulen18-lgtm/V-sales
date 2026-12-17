@@ -1,5 +1,6 @@
 "use server";
 
+import { logServerError } from "@/server/error-log";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { db } from "@/lib/db";
@@ -14,7 +15,7 @@ import { isAssignableEmployee } from "@/server/options";
 function fail(e: unknown, what: string): FormState {
   if (e instanceof AuthorizationError) return { error: e.message };
   if (typeof e === "object" && e && "code" in e && (e as { code: string }).code === "P2002") return { fieldErrors: { name: "This client already has a campaign with that name." } };
-  console.error(`${what} failed`, e);
+  logServerError("action", what, e);
   return { error: "Something went wrong. Please try again." };
 }
 

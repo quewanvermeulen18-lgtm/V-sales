@@ -24,6 +24,7 @@ import {
   Users,
   Workflow,
   KeyRound,
+  Bug,
   X,
   type LucideIcon,
 } from "lucide-react";
@@ -48,6 +49,7 @@ const ICONS: Record<string, LucideIcon> = {
   Users,
   Workflow,
   KeyRound,
+  Bug,
 };
 
 function isActive(pathname: string, href: string) {

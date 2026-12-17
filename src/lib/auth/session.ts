@@ -11,6 +11,7 @@ import {
   generateSessionToken,
   hashSessionToken,
 } from "./tokens";
+import { clientIpFrom } from "./client-ip";
 
 export interface SessionUser {
   id: string;
@@ -27,8 +28,7 @@ export interface SessionUser {
 
 export async function requestMeta() {
   const h = await headers();
-  const ip = h.get("x-forwarded-for")?.split(",")[0]?.trim() || h.get("x-real-ip") || null;
-  return { ip, userAgent: h.get("user-agent")?.slice(0, 300) ?? null };
+  return { ip: clientIpFrom(h), userAgent: h.get("user-agent")?.slice(0, 300) ?? null };
 }
 
 export async function createSession(userId: string) {

@@ -53,6 +53,13 @@ changes (dropping columns/tables, data rewrites) need founder approval first.
 * `Target_single_scope`: a target belongs to at most one of employee / team / campaign.
 * ISO currency format checks on deals, payments and commissions.
 * `AuditLog` triggers reject UPDATE and DELETE.
+* `LoginChallenge_attempts_nonneg`, `ErrorEvent_count_positive`.
+
+### Security tables (Phase 7)
+
+* `User.totpSecret` is AES-256-GCM encrypted; `recoveryCodes` holds SHA-256 hashes only.
+* `LoginChallenge`: the short-lived second sign-in step (hashed token, attempts, expiry; cascades with the user).
+* `ErrorEvent`: server errors grouped by fingerprint, with count and first / last seen.
 
 ### Key indexes
 

@@ -1,5 +1,6 @@
 "use server";
 
+import { logServerError } from "@/server/error-log";
 import { revalidatePath } from "next/cache";
 import { onAppointmentBooked } from "@/server/automation/engine";
 import { redirect } from "next/navigation";
@@ -20,7 +21,7 @@ import { isCloserOption } from "@/server/appointments";
 
 function fail(e: unknown, what: string): FormState {
   if (e instanceof AuthorizationError) return { error: e.message };
-  console.error(`${what} failed`, e);
+  logServerError("action", what, e);
   return { error: "Something went wrong. Please try again." };
 }
 

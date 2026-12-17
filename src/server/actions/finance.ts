@@ -1,5 +1,6 @@
 "use server";
 
+import { logServerError } from "@/server/error-log";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
@@ -32,7 +33,7 @@ class Refusal extends Error {}
 
 function fail(e: unknown, what: string): FormState {
   if (e instanceof AuthorizationError || e instanceof Refusal) return { error: e.message };
-  console.error(`${what} failed`, e);
+  logServerError("action", what, e);
   return { error: "Something went wrong. Please try again." };
 }
 
