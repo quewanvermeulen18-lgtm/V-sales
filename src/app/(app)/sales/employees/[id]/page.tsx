@@ -34,7 +34,14 @@ export default async function EmployeePage({ params }: { params: Promise<{ id: s
         eyebrow={<Link href="/sales" className="hover:underline">Sales Operations</Link>}
         title={e.name}
         description={`${ROLE_LABELS[e.position as RoleKey]}${e.team ? ` · ${e.team.name}` : ""}${e.manager ? ` · reports to ${e.manager.firstName} ${e.manager.lastName}`.trimEnd() : ""}`}
-        actions={<Badge tone={EMPLOYMENT_STATUS_TONE[e.status]} className="text-xs">{EMPLOYMENT_STATUS_LABELS[e.status]}</Badge>}
+        actions={
+          <>
+            {user.permissions.has("performance.view") && ["APPOINTMENT_SETTER", "SALES_CLOSER", "SALES_MANAGER"].includes(e.position) && (
+              <Link href={`/performance/${e.id}`} className="text-xs text-accent hover:underline">Scorecard</Link>
+            )}
+            <Badge tone={EMPLOYMENT_STATUS_TONE[e.status]} className="text-xs">{EMPLOYMENT_STATUS_LABELS[e.status]}</Badge>
+          </>
+        }
       />
 
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">

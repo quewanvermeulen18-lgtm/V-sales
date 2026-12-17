@@ -61,3 +61,6 @@ export function navigationFor(permissions: ReadonlySet<string>): NavSection[] {
     items: s.items.filter((i) => i.anyOf.some((p) => permissions.has(p))),
   })).filter((s) => s.items.length > 0);
 }
+
+/** Highest roadmap phase that has shipped; departments up to it show as live. */
+export const DELIVERED_PHASE = 5;
