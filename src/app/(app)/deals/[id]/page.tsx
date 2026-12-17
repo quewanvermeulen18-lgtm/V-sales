@@ -112,7 +112,7 @@ export default async function DealPage({ params }: { params: Promise<{ id: strin
             <Card>
               <CardHeader
                 title="Update status"
-                description={d.status === "PENDING" ? "Confirm once the client has confirmed the sale. Commissions are only generated for confirmed sales." : "Refunds and cancellations void unpaid commissions."}
+                description={d.status === "PENDING" ? "Confirm once the client has confirmed the sale. Commissions are only generated for confirmed sales." : "Refunds and cancellations void unpaid commissions; paid ones are deducted from the person's next payout."}
               />
               <CardBody className="space-y-4">
                 {transitions.map((s) => (

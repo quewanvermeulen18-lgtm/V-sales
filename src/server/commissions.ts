@@ -5,7 +5,7 @@ import { audit } from "@/lib/audit";
 import type { SessionUser } from "@/lib/auth/session";
 import { getScopeContext } from "@/lib/rbac/scope";
 import { commissionWhere } from "@/lib/rbac/scope-rules";
-import { applyTerms, commissionBasis, COMMISSION_STATUSES, type AgreementTerms, type CommissionStatus } from "@/lib/finance";
+import { allocateClawbacks, applyTerms, commissionBasis, COMMISSION_STATUSES, type AgreementTerms, type CommissionStatus } from "@/lib/finance";
 
 type Tx = Prisma.TransactionClient;
 const n = (v: Prisma.Decimal | number | null | undefined) => Number(v ?? 0);
@@ -151,10 +151,13 @@ export async function payoutQueue(user: SessionUser) {
     _count: { _all: true },
   });
   const people = await db.employee.findMany({ where: { id: { in: rows.map((r) => r.employeeId) } }, select: { id: true, firstName: true, lastName: true, userId: true } });
+  const owed = await openClawbacks(rows.map((r) => r.employeeId));
   return rows
     .map((r) => {
       const p = people.find((x) => x.id === r.employeeId);
-      return { employeeId: r.employeeId, userId: p?.userId ?? null, name: p ? `${p.firstName} ${p.lastName}`.trim() : "Unknown", currency: r.currency, amount: n(r._sum.amount), records: r._count._all };
+      const amount = n(r._sum.amount);
+      const split = allocateClawbacks(amount, owed.filter((c) => c.employeeId === r.employeeId && c.currency === r.currency));
+      return { employeeId: r.employeeId, userId: p?.userId ?? null, name: p ? `${p.firstName} ${p.lastName}`.trim() : "Unknown", currency: r.currency, amount, deducted: split.deducted, net: split.net, records: r._count._all };
     })
     .sort((a, b) => b.amount - a.amount);
 }
@@ -167,4 +170,23 @@ export async function listEmployeeAgreements() {
     include: { employee: { select: { id: true, firstName: true, lastName: true, position: true } }, tiers: { orderBy: { minAmount: "asc" } }, _count: { select: { records: true } } },
   });
   return rows.map((a) => ({ ...a, terms: termsOf(a), records: a._count.records }));
+}
+
+async function openClawbacks(employeeIds?: string[]) {
+  const rows = await db.commissionClawback.findMany({
+    where: { ...(employeeIds ? { employeeId: { in: employeeIds } } : {}) },
+    orderBy: { createdAt: "asc" },
+    include: { employee: { select: { firstName: true, lastName: true } }, commission: { select: { deal: { select: { id: true, title: true } } } } },
+  });
+  return rows
+    .map((c) => ({ id: c.id, employeeId: c.employeeId, name: `${c.employee.firstName} ${c.employee.lastName}`.trim(), currency: c.currency, amount: n(c.amount), recovered: n(c.recovered), outstanding: Math.round((n(c.amount) - n(c.recovered)) * 100) / 100, reason: c.reason, deal: c.commission.deal, createdAt: c.createdAt }))
+    .filter((c) => c.outstanding > 0);
+}
+
+/** Clawbacks still being recovered, limited to the viewer's commission scope. */
+export async function listOpenClawbacks(user: SessionUser) {
+  const ctx = await getScopeContext(user);
+  const visible = await db.employee.findMany({ where: { commissionRecords: { some: commissionWhere(ctx) } }, select: { id: true } });
+  const scoped = ctx.scope === "ALL" ? undefined : visible.map((e) => e.id);
+  return openClawbacks(scoped);
 }

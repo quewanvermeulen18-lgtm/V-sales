@@ -14,7 +14,7 @@ import {
   type CommissionStatus,
   type CommissionStep,
 } from "@/lib/finance";
-import { listCommissions, parseCommissionFilters, payoutQueue, type CommissionFilters } from "@/server/commissions";
+import { listCommissions, listOpenClawbacks, parseCommissionFilters, payoutQueue, type CommissionFilters } from "@/server/commissions";
 import { recordPayoutAction } from "@/server/actions/finance";
 import { PageHeader } from "@/components/ui/page-header";
 import { Card, CardHeader } from "@/components/ui/card";
@@ -46,7 +46,7 @@ export default async function CommissionsPage({ searchParams }: { searchParams: 
   const sp = await searchParams;
   const f = parseCommissionFilters(sp);
   const canPay = user.permissions.has("commissions.pay") && user.permissions.has("finance.manage");
-  const [data, queue] = await Promise.all([listCommissions(user, f), canPay ? payoutQueue(user) : Promise.resolve([])]);
+  const [data, queue, clawbacks] = await Promise.all([listCommissions(user, f), canPay ? payoutQueue(user) : Promise.resolve([]), listOpenClawbacks(user)]);
   const steps = STEPS.filter((s) => user.permissions.has(STEP_PERMISSION[s]));
   const canVoidAny = user.permissions.has("commissions.approve");
   const all = Object.values(data.counts).reduce((a, b) => a + b, 0);
@@ -114,12 +114,13 @@ export default async function CommissionsPage({ searchParams }: { searchParams: 
                     <span className="text-xs text-muted">{formatNumber(q.records)} record{q.records === 1 ? "" : "s"}</span>
                     <span className="font-semibold tabular-nums">{formatMoney(q.amount, q.currency)}</span>
                   </div>
+                  {q.deducted > 0 && <p className="mt-1 text-xs text-warning">Less {formatMoney(q.deducted, q.currency)} clawback · pays {formatMoney(q.net, q.currency)}</p>}
                   {q.userId === user.id ? (
                     <p className="mt-1 text-xs text-muted">Your own commissions are paid out by someone else.</p>
                   ) : (
                     <details className="mt-2">
                       <summary className="cursor-pointer text-xs text-accent">Record payout</summary>
-                      <ActionForm action={recordPayoutAction} submitLabel={`Pay ${formatMoney(q.amount, q.currency)}`} pendingLabel="Recording…" inlineSubmit className="mt-2">
+                      <ActionForm action={recordPayoutAction} submitLabel={`Pay ${formatMoney(q.net, q.currency)}`} pendingLabel="Recording…" inlineSubmit className="mt-2">
                         <input type="hidden" name="employeeId" value={q.employeeId} />
                         <input type="hidden" name="currency" value={q.currency} />
                         <Field name="paidAt" label="Paid on" htmlFor={`pd-${q.employeeId}-${q.currency}`}><Input id={`pd-${q.employeeId}-${q.currency}`} name="paidAt" type="date" defaultValue={dateInput(new Date())} /></Field>
@@ -132,6 +133,21 @@ export default async function CommissionsPage({ searchParams }: { searchParams: 
               ))}
             </ul>
           )}
+        </Card>
+      )}
+
+      {clawbacks.length > 0 && (
+        <Card>
+          <CardHeader title="Clawbacks being recovered" description="Paid commissions on sales that were later refunded or cancelled. Deducted automatically from the person's next payouts." />
+          <ul className="divide-y divide-border text-sm">
+            {clawbacks.map((c) => (
+              <li key={c.id} className="flex flex-wrap items-center gap-3 px-5 py-2.5">
+                <span className="min-w-0 flex-1"><span className="font-medium">{c.name}</span> <span className="text-xs text-muted">· <Link href={`/deals/${c.deal.id}`} className="hover:text-accent">{c.deal.title}</Link> · {c.reason}</span></span>
+                {c.recovered > 0 && <span className="text-xs text-muted">{formatMoney(c.recovered, c.currency)} recovered</span>}
+                <span className="tabular-nums text-warning">{formatMoney(c.outstanding, c.currency)} owed</span>
+              </li>
+            ))}
+          </ul>
         </Card>
       )}
 

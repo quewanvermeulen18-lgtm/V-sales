@@ -92,6 +92,7 @@ model User {
   automationRules        AutomationRule[]
   integrationCredentials IntegrationCredential[]
   exchangeRates          ExchangeRate[]          @relation("ExchangeRateCreator")
+  clawbacksCreated       CommissionClawback[]    @relation("ClawbackCreator")
 
   @@index([roleId])
   @@index([clientId])
@@ -180,6 +181,7 @@ model Employee {
   performanceRecords   PerformanceRecord[]
   tasks                Task[]                @relation("TaskAssignee")
   payouts              Payment[]             @relation("PaymentEmployee")
+  clawbacks            CommissionClawback[]  @relation("ClawbackEmployee")
 
   @@index([managerId])
   @@index([teamId])
@@ -599,9 +601,48 @@ model CommissionRecord {
   createdAt    DateTime            @default(now()) @db.Timestamptz(6)
   updatedAt    DateTime            @updatedAt @db.Timestamptz(6)
 
+  clawback CommissionClawback?
+
   @@unique([dealId, employeeId, party])
   @@index([employeeId, status])
   @@index([status])
+}
+
+/// Money to recover from an employee whose PAID commission was on a sale that
+/// was later refunded or cancelled. Deducted from their next payouts in the
+/// same currency until `recovered` reaches `amount`.
+model CommissionClawback {
+  id           String           @id @default(cuid())
+  commissionId String           @unique
+  commission   CommissionRecord @relation(fields: [commissionId], references: [id], onDelete: Restrict)
+  employeeId   String
+  employee     Employee         @relation("ClawbackEmployee", fields: [employeeId], references: [id], onDelete: Restrict)
+  amount       Decimal          @db.Decimal(14, 2)
+  recovered    Decimal          @default(0) @db.Decimal(14, 2)
+  currency     String           @db.Char(3)
+  reason       String
+  createdById  String
+  createdBy    User             @relation("ClawbackCreator", fields: [createdById], references: [id], onDelete: Restrict)
+  createdAt    DateTime         @default(now()) @db.Timestamptz(6)
+  updatedAt    DateTime         @updatedAt @db.Timestamptz(6)
+
+  deductions ClawbackDeduction[]
+
+  @@index([employeeId, currency])
+}
+
+/// One deduction of a clawback against a payout payment.
+model ClawbackDeduction {
+  id         String             @id @default(cuid())
+  clawbackId String
+  clawback   CommissionClawback @relation(fields: [clawbackId], references: [id], onDelete: Restrict)
+  paymentId  String
+  payment    Payment            @relation(fields: [paymentId], references: [id], onDelete: Restrict)
+  amount     Decimal            @db.Decimal(14, 2)
+  createdAt  DateTime           @default(now()) @db.Timestamptz(6)
+
+  @@index([clawbackId])
+  @@index([paymentId])
 }
 
 // ─── Money in & out ─────────────────────────────────────────────────────────
@@ -660,7 +701,8 @@ model Payment {
   notes        String?
   createdAt    DateTime         @default(now()) @db.Timestamptz(6)
 
-  commissions CommissionRecord[]
+  commissions        CommissionRecord[]
+  clawbackDeductions ClawbackDeduction[]
 
   @@index([direction, paidAt])
   @@index([clientId, paidAt])
