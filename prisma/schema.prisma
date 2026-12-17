@@ -93,6 +93,7 @@ model User {
   integrationCredentials IntegrationCredential[]
   exchangeRates          ExchangeRate[]          @relation("ExchangeRateCreator")
   clawbacksCreated       CommissionClawback[]    @relation("ClawbackCreator")
+  apiKeysCreated         ApiKey[]                @relation("ApiKeyCreator")
 
   @@index([roleId])
   @@index([clientId])
@@ -882,6 +883,8 @@ enum AutomationTrigger {
 
 model AutomationRule {
   id          String            @id @default(cuid())
+  /// Stable identifier of a built-in automation (code-defined behaviour).
+  key         String?           @unique
   name        String
   description String?
   trigger     AutomationTrigger
@@ -916,9 +919,12 @@ model AutomationLog {
   input      Json?
   output     Json?
   error      String?
+  /// Makes a run idempotent: one successful run per rule and key (e.g. one reminder per follow-up).
+  dedupeKey  String?
   startedAt  DateTime            @default(now()) @db.Timestamptz(6)
   finishedAt DateTime?           @db.Timestamptz(6)
 
+  @@unique([ruleId, dedupeKey])
   @@index([ruleId, startedAt])
   @@index([status, startedAt])
 }
@@ -980,4 +986,23 @@ model Setting {
   key       String   @id
   value     Json
   updatedAt DateTime @updatedAt @db.Timestamptz(6)
+}
+
+/// Keys for the integrations API. Only a SHA-256 hash is stored; the key is
+/// shown once when created. Scopes limit what a key can do.
+model ApiKey {
+  id          String    @id @default(cuid())
+  name        String
+  /// First characters of the key, shown so people can tell keys apart.
+  prefix      String
+  keyHash     String    @unique
+  scopes      String[]
+  createdById String?
+  createdBy   User?     @relation("ApiKeyCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  lastUsedAt  DateTime? @db.Timestamptz(6)
+  expiresAt   DateTime? @db.Timestamptz(6)
+  revokedAt   DateTime? @db.Timestamptz(6)
+  createdAt   DateTime  @default(now()) @db.Timestamptz(6)
+
+  @@index([revokedAt])
 }

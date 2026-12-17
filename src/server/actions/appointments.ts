@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { onAppointmentBooked } from "@/server/automation/engine";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import type { LeadStatus, Prisma } from "@prisma/client";
@@ -93,7 +94,7 @@ export async function bookAppointmentAction(_prev: FormState, formData: FormData
       await audit({ actorId: user.id, action: "appointment.book", entityType: "Appointment", entityId: a.id, after: { leadId: lead.id, scheduledAt: v.scheduledAt.toISOString(), closerId: v.closerId, setterId: user.employeeId }, ipAddress: ip }, tx);
       return a;
     });
-    await notifyCloser(v.closerId, user, "New appointment booked for you", `${lead.fullName} · ${formatDateTime(v.scheduledAt)}`, `/appointments/${appt.id}`);
+    await onAppointmentBooked(appt.id, user.id);
     revalidatePath(`/crm/${lead.id}`);
     revalidatePath("/appointments");
     return { ok: true, message: `Booked for ${formatDateTime(v.scheduledAt)}.` };

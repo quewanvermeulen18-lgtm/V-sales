@@ -127,7 +127,7 @@ describe.skipIf(!hasTestDb)("Phase 2 actions", () => {
     const imported = await prisma.lead.findMany({ where: { source: "Expo" } });
     expect(imported).toHaveLength(2);
     expect(imported.every((l) => l.ownerId === setter.employee!.id && l.campaignId === campaignId)).toBe(true);
-    expect(await prisma.notification.count({ where: { userId: setter.user.id, title: { contains: "imported" } } })).toBe(1);
+    expect(await prisma.notification.count({ where: { userId: setter.user.id, title: { contains: "2 new leads" } } })).toBe(1);
   });
 
   it("employees: no reporting loops; terminating disables the login; owner is protected", async () => {

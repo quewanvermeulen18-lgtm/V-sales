@@ -42,8 +42,7 @@ export const NAVIGATION: NavSection[] = [
       { href: "/campaigns", code: "05", label: "Campaigns", icon: "Megaphone", anyOf: ["campaigns.view"], phase: 3 },
       { href: "/finance", code: "06", label: "Financial Centre", icon: "Landmark", anyOf: ["finance.view", "commissions.view"], phase: 4 },
       { href: "/performance", code: "07", label: "Performance", icon: "TrendingUp", anyOf: ["performance.view"], phase: 5 },
-      { href: "/ai", code: "08", label: "AI Intelligence", icon: "Sparkles", anyOf: ["ai.use"], phase: 6 },
-      { href: "/automation", code: "09", label: "Automation", icon: "Workflow", anyOf: ["automation.manage"], phase: 6 },
+      { href: "/automation", code: "08", label: "Automation", icon: "Workflow", anyOf: ["automation.manage"], phase: 6 },
     ],
   },
   {
@@ -51,6 +50,7 @@ export const NAVIGATION: NavSection[] = [
     items: [
       { href: "/settings/users", label: "Users & Access", icon: "ShieldCheck", anyOf: ["users.manage"] },
       { href: "/settings/audit", label: "Audit Log", icon: "ScrollText", anyOf: ["audit.view"] },
+      { href: "/settings/integrations", label: "Integrations", icon: "KeyRound", anyOf: ["integrations.manage"] },
     ],
   },
 ];
@@ -63,4 +63,4 @@ export function navigationFor(permissions: ReadonlySet<string>): NavSection[] {
 }
 
 /** Highest roadmap phase that has shipped; departments up to it show as live. */
-export const DELIVERED_PHASE = 5;
+export const DELIVERED_PHASE = 6;

@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { onDealConfirmed } from "@/server/automation/engine";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { db } from "@/lib/db";
@@ -224,6 +225,7 @@ export async function setDealStatusAction(_prev: FormState, formData: FormData):
       const generated = v.status === "CONFIRMED" ? await generateCommissions(tx, v.id, user.id, ip) : null;
       return { voidedCount, clawbackCount, generated };
     });
+    if (v.status === "CONFIRMED") await onDealConfirmed(v.id, user.id);
     revalidatePath(`/deals/${v.id}`);
     revalidatePath("/deals");
     const voided = result.voidedCount;

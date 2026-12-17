@@ -19,11 +19,11 @@ import {
   Menu,
   ScrollText,
   ShieldCheck,
-  Sparkles,
   Target,
   TrendingUp,
   Users,
   Workflow,
+  KeyRound,
   X,
   type LucideIcon,
 } from "lucide-react";
@@ -44,10 +44,10 @@ const ICONS: Record<string, LucideIcon> = {
   Megaphone,
   ScrollText,
   ShieldCheck,
-  Sparkles,
   TrendingUp,
   Users,
   Workflow,
+  KeyRound,
 };
 
 function isActive(pathname: string, href: string) {
