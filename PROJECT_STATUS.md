@@ -1,6 +1,6 @@
 # Project Status — V Sales Command Center
 
-_Last updated: 2026-12-17 · Current phase: **Phase 6 complete**, Phase 7 next_
+_Last updated: 2026-12-17 · Current phase: **Phase 7 complete** (all roadmap phases delivered)_
 
 ## Roadmap
 
@@ -12,7 +12,7 @@ _Last updated: 2026-12-17 · Current phase: **Phase 6 complete**, Phase 7 next_
 | 4 Financial operations | Revenue, commission engine, payments, expenses, P&L, FX | ✅ Done |
 | 5 Analytics | Performance centre, leaderboards, reports, comparisons | ✅ Done |
 | 6 Automation & integrations | Automation engine, notifications, daily/weekly summaries, integrations API (the AI assistant was dropped at the owner's request) | ✅ Done |
-| 7 Production | Security testing, performance, mobile polish, error monitoring, deployment | ⏭ Next |
+| 7 Production | Security review, two-step sign-in, error monitoring, performance, mobile polish, deployment guide (Vercel + Neon) | ✅ Done |
 
 ## Completed features (implemented and tested)
 
@@ -49,6 +49,10 @@ _Last updated: 2026-12-17 · Current phase: **Phase 6 complete**, Phase 7 next_
 - **Financial Centre overview**: cash received, expenses, commission paid out and net profit for the chosen period; outstanding and overdue invoices; 6-month profit-and-loss chart with net per month; revenue by client and by campaign; commissions by stage; next-30-days view (invoices falling due, approved and payable commission) labelled as expected.
 - **Clawbacks** (decided by the founder 2026-12-17): refunding or cancelling a sale whose commission was already paid now goes through; the paid amount becomes a clawback that is deducted automatically from that person's next payouts in the same currency (oldest first, row-locked, never over-recovered; a payout fully offset is recorded as a zero payment). Shown on the Commissions page and in the payout queue (gross, deduction, net).
 - **Performance Centre** (Department 07, Phase 5): KPI tiles (calls, appointments set, show rate, deals, close rate, agency revenue) compared like-for-like with the same stretch of the previous period; closer leaderboard (calls held, deals, close rate, sales value, revenue) and setter leaderboard (calls, leads contacted, appointments set, show rate, deals set); lead funnel by furthest stage reached; team comparison; campaign comparison (leads, appointments, show rate, deals, lead → deal, money). Filters by period, team and campaign. Money converted with the Financial Centre's exchange rates; anything without a rate is listed, not guessed. Scoped: setters and closers see only themselves, managers their team.
+- **Two-step sign-in** (Phase 7): optional per user on Your account. Authenticator-app codes (RFC 6238, QR code or manual key), 10 one-time recovery codes (stored hashed, shown once), replay protection, a 5-minute / 5-attempt second step, turning it off needs password + code. Admins can reset it for staff (role hierarchy; never the owner or themselves). All steps audited. The secret is encrypted with `INTEGRATION_ENCRYPTION_KEY`.
+- **Error Log** (System → Error Log, Phase 7): server errors from pages, actions, API routes and automation jobs, grouped with counts, first / last seen, stack trace, "mark resolved" (reopens if it happens again). Built in, no outside service; query strings, headers and form data are never stored.
+- **Security hardening** (Phase 7): per-request nonce Content-Security-Policy on every page; client IP for rate limits read from `X-Real-IP` / the trusted end of `X-Forwarded-For` (no longer spoofable); npm audit clean (overrides for two vulnerable Prisma CLI dependencies); dashboard mobile overflow fixed.
+- **Deployment** (Phase 7): docs/DEPLOYMENT.md (Vercel + Neon setup, env vars, scheduler, backups, monitoring, go-live checklist), `vercel.json` (Frankfurt region, daily cron 06:00 Johannesburg), `vercel-build` runs migrations on production builds.
 - **Automation Centre** (Department 08, Phase 6): 12 built-in automations with an on/off switch, "Run now", 30-day run counts and a run history (with errors). New lead, booking and sale-confirmed alerts; follow-up reminders; missing call-outcome reminders; overdue tasks; commissions waiting 3+ days for their step (per scope, never one's own); missed targets; daily summary to founders/admins; weekly summary (managers get their team's); daily performance records; optional auto-assignment of unowned campaign leads to the least-loaded setter (off by default). Runs are idempotent and failed runs retry. Scheduler endpoint `/api/cron/automation` (secret-protected) plus a free GitHub Actions workflow. See docs/AUTOMATION.md.
 - **Integrations API** (System → Integrations, founder only): scoped, revocable, expiring API keys (shown once, stored hashed); `POST /api/v1/leads` (with duplicate detection and new-lead automations), `GET /api/v1/leads`, `/deals`, `/summary`; 120 requests per minute per key; every API-created lead audited.
 - **AI section removed** at the owner's request (page, menu item and `ai.use` permission). Automation is now department 08.
@@ -65,17 +69,16 @@ _Last updated: 2026-12-17 · Current phase: **Phase 6 complete**, Phase 7 next_
 
 ## In development
 
-- Nothing in progress. Phase 7 (production readiness) starts next.
+- Nothing in progress. The app is ready to deploy (docs/DEPLOYMENT.md).
 
 ## Outstanding (next phases)
 
-- Phase 7 as per roadmap.
 - Email / WhatsApp delivery of notifications and summaries (in-app only for now; needs an email or WhatsApp provider).
 - Outbound webhooks (push events to other tools) and calendar sync are not built yet; the inbound API covers lead capture.
 - Self-service forgot-password by email (needs an email provider); admins can set passwords meanwhile.
 - Follow-up reminders are in-app notifications (automation engine); email / WhatsApp delivery needs a provider.
 - Invoice email delivery and PDF export (needs an email provider; integrations phase). "Mark as sent" records the status only.
-- Two-factor authentication — Phase 7.
+- Making two-step sign-in compulsory per role (currently each person turns it on).
 - Appointment calendar sync (Google / Outlook) is not built yet. `Appointment.externalEventId` is ready for it.
 - Leaderboards follow data scope, so setters and closers only see their own row. An agency-wide "rank only" view for reps is possible if wanted.
 - Daily and weekly summaries arrive as in-app notifications; sending them by email needs an email provider.
@@ -98,6 +101,7 @@ _Last updated: 2026-12-17 · Current phase: **Phase 6 complete**, Phase 7 next_
 | 2026-12-16 | `20261216210736_exchange_rates` | Additive: new `ExchangeRate` table (currency, rate to base, effective date, unique per currency and date, CHECK rate > 0 and ISO code). No existing data changed. Demo seed expense categories now use fixed keys (SOFTWARE, ADVERTISING, CONTRACTORS); older free-text categories still display as typed. |
 | 2026-12-17 | `20261217194822_commission_clawbacks` | Additive: `CommissionClawback` and `ClawbackDeduction` tables with CHECKs (positive amounts, never over-recovered). The payment CHECK now also allows a zero OUTGOING payment (a payout fully offset by clawbacks). No existing data changed. |
 | 2026-12-17 | `20261217201500_automation_and_api_keys` | Additive: `AutomationRule.key` (unique, built-in automation id), `AutomationLog.dedupeKey` (unique per rule; makes runs idempotent), new `ApiKey` table (hashed key, scopes, expiry, revocation). No existing data changed. |
+| 2026-12-17 | `20261217204000_two_factor_and_error_log` | Additive: `User.totpSecret` (encrypted), `totpEnabledAt`, `totpLastStep`, `recoveryCodes` (hashes); new `LoginChallenge` (second sign-in step, CHECK attempts ≥ 0) and `ErrorEvent` (grouped server errors, CHECK count ≥ 1) tables. No existing data changed. |
 | 2026-12-15 | `20261215131916_client_owner_and_logo` | Additive: `Client.ownerFirstName`, `ownerLastName`, `logo` (bytea), `logoMimeType`, `logoUpdatedAt`, with a CHECK allowing only PNG/JPEG/WebP up to 1 MB. No data changed. |
 
 ## Technical decisions
@@ -125,6 +129,10 @@ _Last updated: 2026-12-17 · Current phase: **Phase 6 complete**, Phase 7 next_
 | Clawbacks recovered from future payouts, paid records stay PAID | The money really went out; history stays true and the recovery is traceable per payment |
 | Like-for-like period comparison | "This month so far" vs the same number of days last month, so early-month numbers aren't unfairly compared to a full month |
 | Performance computed from source tables at request time | Always matches the underlying records; rollups can come later for speed |
+| Vercel + Neon hosting (owner's choice) | Free tiers to start; Vercel Pro needed for commercial use (Hobby is non-commercial) |
+| Built-in TOTP two-step sign-in, no SMS | Free, works offline, not vulnerable to SIM swaps |
+| Built-in error log instead of Sentry | No cost, no customer data leaves the app; Sentry can be added later |
+| `style-src 'unsafe-inline'` in the CSP | Charts and progress bars use inline style attributes; scripts stay nonce-only |
 
 ## Testing status
 
@@ -135,14 +143,17 @@ _Last updated: 2026-12-17 · Current phase: **Phase 6 complete**, Phase 7 next_
 | DB integration, Phase 4 (agreements and overlaps, commission generation incl. overrides and idempotency, scope, separation of duties, payable permission, payout, void rules, invoice numbering / duplicates / overpayment incl. concurrent payments / draft and void rules, expenses audit, FX and overview totals) | Passing |
 | Clawbacks (refund creates clawback, payout deducts and records a zero payment when fully offset, over-recovery blocked); Phase 5 (per-person metrics from source rows, refunded deals excluded, FX conversion, manager / setter scope, team and campaign filters, CSV export scope and audit) | Passing |
 | Phase 6 (automation catalogue, calendar helpers, API key generation / parsing; run-once de-duplication and retry, disabled rules, new-lead alerts, auto-assign, follow-up and missing-outcome sweeps, daily figures with FX, performance rollup, permission checks, API auth / scopes / validation / duplicates / pagination / revocation, summary endpoint, cron secret) | Passing |
-| Total | 169 tests in 17 files |
+| Phase 7 (TOTP RFC test vectors, drift window, replay, recovery codes, client IP parsing, CSP, error grouping; DB: setup / wrong code / enable, password-only sign-in blocked, verify with code, replay refused, 5-attempt lock, expiry, recovery code once, admin reset permissions + hierarchy + sessions ended, disable needs password + code, error grouping / query-string stripping / resolve permission / reopen) | Passing |
+| Total | 190 tests in 19 files |
 | Browser (Playwright, production build): Phase 3 flows as admin (campaign create + member, lead → book → reschedule → record sale → confirm, pipeline menu and drag moves, target create), setter and closer restrictions (404s, no confirm button), mobile overflow on all new pages | 35 / 35 checks passing (manual script, not yet in CI) |
 | Browser (Playwright, production build): Phase 4 as founder (overview, payout with confirmation, invoice from a sale + partial payment, expense, FX rate, agreement form), setter (only own commissions, no invoices), manager bulk verify, mobile overflow, no console errors | 27 / 27 checks passing |
 | Browser (Playwright, production build): Phase 5 as founder (leaderboards, funnel, comparisons, CSV download, team filter, scorecard, executive Live badge), setter (own data only, no team filter, other scorecards 404), mobile overflow | All passing |
 | Browser (Playwright, production build): Phase 6 as founder (no AI in menu, /ai 404, Automation page, switch off/on, run now, filtered history, create key shown once, API create lead / summary / wrong scope 403 / revoked 401, notifications), setter 404 on Automation and Integrations, mobile overflow, no page errors | 22 / 22 checks passing |
+| Browser (Playwright, production build): Phase 7: CSP header + no CSP violations on main pages, charts hydrate, Error Log page and menu, 2-step setup (QR, wrong code, 10 codes), sign-in needs code, wrong code shows tries left, recovery code works once, admin reset; mobile overflow on all 24 main pages (dashboard fixed) | 26 / 26 checks passing |
 | Lint / typecheck / production build | Passing |
 
 ## Next development tasks
 
-1. Phase 7: security review, two-factor sign-in, error monitoring, performance, deployment guide.
-3. Daily / weekly summaries and integrations API.
+1. Deploy following docs/DEPLOYMENT.md and run the go-live checklist.
+2. Email / WhatsApp delivery for notifications, summaries and invoices (needs a provider; to be discussed for cost).
+3. Optional: compulsory two-step sign-in for chosen roles; outbound webhooks; calendar sync.

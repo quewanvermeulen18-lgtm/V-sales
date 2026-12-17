@@ -127,7 +127,7 @@ export default async function CommandCenterPage({
           <Stat label="Lead → won" value={formatRate(s.wonLeads, s.newLeads)} hint="Leads created this period" />
         </div>
 
-        <div className="grid gap-3 lg:grid-cols-5">
+        <div className="grid gap-3 lg:grid-cols-5 [&>*]:min-w-0">
           <Card className="lg:col-span-3">
             <CardHeader title="Lead pipeline" description="Current status of every lead you can see" />
             <CardBody>
@@ -203,10 +203,10 @@ export default async function CommandCenterPage({
       )}
 
       {/* EMPLOYEES + ACTIVITY */}
-      <div className="grid gap-8 xl:grid-cols-3">
+      <div className="grid gap-8 xl:grid-cols-3 [&>*]:min-w-0">
         <div className="space-y-8 xl:col-span-2">
           <Section title="Employees">
-            <div className="grid gap-3 md:grid-cols-2">
+            <div className="grid gap-3 md:grid-cols-2 [&>*]:min-w-0">
               <Card>
                 <CardHeader title="Top closers" description={`By sales value, ${periodLabel}`} />
                 <CardBody className="p-0">

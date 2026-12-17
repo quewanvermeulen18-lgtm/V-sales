@@ -1,5 +1,6 @@
 "use server";
 
+import { logServerError } from "@/server/error-log";
 import { revalidatePath } from "next/cache";
 import { onLeadsCreated } from "@/server/automation/engine";
 import { findDuplicates } from "@/server/lead-duplicates";
@@ -26,7 +27,7 @@ import { isAssignableEmployee, isVisibleCampaign } from "@/server/options";
 
 function fail(e: unknown, what: string): FormState {
   if (e instanceof AuthorizationError) return { error: e.message };
-  console.error(`${what} failed`, e);
+  logServerError("action", what, e);
   return { error: "Something went wrong. Please try again." };
 }
 

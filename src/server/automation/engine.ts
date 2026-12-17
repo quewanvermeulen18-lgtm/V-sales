@@ -1,4 +1,5 @@
 import "server-only";
+import { reportError } from "@/server/error-log";
 import { Prisma, type NotificationSeverity } from "@prisma/client";
 import { db } from "@/lib/db";
 import { audit } from "@/lib/audit";
@@ -97,6 +98,7 @@ export async function runOnce(
     const error = e instanceof Error ? e.message.slice(0, 500) : "Unknown error";
     await db.automationLog.update({ where: { id: log.id }, data: { status: "FAILED", dedupeKey: null, error, finishedAt: new Date() } });
     await db.automationRule.update({ where: { id: rule.id }, data: { lastRunAt: new Date() } });
+    await reportError({ kind: "job", error: e, context: `automation ${key}` });
     return { status: "FAILED", error };
   }
 }
@@ -141,6 +143,7 @@ async function safely(label: string, fn: () => Promise<unknown>) {
     await fn();
   } catch (e) {
     console.error(`[automation] ${label} failed`, e);
+    await reportError({ kind: "job", error: e, context: `automation ${label}` });
   }
 }
 

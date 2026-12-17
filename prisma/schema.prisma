@@ -76,6 +76,14 @@ model User {
   failedLoginCount Int        @default(0)
   lockedUntil      DateTime?  @db.Timestamptz(6)
   lastLoginAt      DateTime?  @db.Timestamptz(6)
+  /// Two-factor sign-in (TOTP). The secret is AES-256-GCM encrypted; it is
+  /// enabled only once `totpEnabledAt` is set (after a confirmed code).
+  totpSecret       String?
+  totpEnabledAt    DateTime?  @db.Timestamptz(6)
+  /// Last accepted 30-second step, so a code can't be used twice.
+  totpLastStep     Int?
+  /// SHA-256 hashes of unused one-time recovery codes.
+  recoveryCodes    String[]   @default([])
   createdAt        DateTime   @default(now()) @db.Timestamptz(6)
   updatedAt        DateTime   @updatedAt @db.Timestamptz(6)
 
@@ -94,6 +102,7 @@ model User {
   exchangeRates          ExchangeRate[]          @relation("ExchangeRateCreator")
   clawbacksCreated       CommissionClawback[]    @relation("ClawbackCreator")
   apiKeysCreated         ApiKey[]                @relation("ApiKeyCreator")
+  loginChallenges        LoginChallenge[]
 
   @@index([roleId])
   @@index([clientId])
@@ -1005,4 +1014,36 @@ model ApiKey {
   createdAt   DateTime  @default(now()) @db.Timestamptz(6)
 
   @@index([revokedAt])
+}
+
+/// Second step of a sign-in with two-factor enabled: the password was right,
+/// the code is still to come. Short-lived; only the token hash is stored.
+model LoginChallenge {
+  id        String   @id @default(cuid())
+  tokenHash String   @unique
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  attempts  Int      @default(0)
+  expiresAt DateTime @db.Timestamptz(6)
+  createdAt DateTime @default(now()) @db.Timestamptz(6)
+
+  @@index([userId])
+}
+
+/// Server errors, grouped by fingerprint (message + location). Written by
+/// src/instrumentation.ts and by server actions that catch unexpected errors.
+model ErrorEvent {
+  id          String    @id @default(cuid())
+  fingerprint String    @unique
+  kind        String // render | route | action | proxy | job
+  message     String
+  stack       String?
+  path        String?
+  digest      String?
+  count       Int       @default(1)
+  firstSeenAt DateTime  @default(now()) @db.Timestamptz(6)
+  lastSeenAt  DateTime  @default(now()) @db.Timestamptz(6)
+  resolvedAt  DateTime? @db.Timestamptz(6)
+
+  @@index([resolvedAt, lastSeenAt])
 }

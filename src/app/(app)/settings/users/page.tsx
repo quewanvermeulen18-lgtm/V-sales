@@ -6,7 +6,7 @@ import { db } from "@/lib/db";
 import { ROLE_KEYS, ROLE_LABELS, type RoleKey } from "@/lib/rbac/permissions";
 import { canAssignRole } from "@/lib/rbac/role-hierarchy";
 import { formatDateTime } from "@/lib/format";
-import { setUserStatusAction } from "@/server/actions/users";
+import { resetUserTwoFactorAction, setUserStatusAction } from "@/server/actions/users";
 import { PageHeader } from "@/components/ui/page-header";
 import { Card, CardHeader } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -66,6 +66,7 @@ export default async function UsersPage() {
                       <td className="px-3 py-3">
                         <Badge tone={u.status === "ACTIVE" ? "success" : "danger"}>{u.status.toLowerCase()}</Badge>
                         {u.lockedUntil && u.lockedUntil > new Date() && <Badge tone="warning" className="ml-1">locked</Badge>}
+                        {u.totpEnabledAt && <Badge tone="accent" className="ml-1" title="Two-step sign-in is on">2-step</Badge>}
                       </td>
                       <td className="px-3 py-3 text-xs text-muted tabular-nums">{u.lastLoginAt ? formatDateTime(u.lastLoginAt) : "Never"}</td>
                       <td className="px-5 py-3 text-right">
@@ -79,6 +80,14 @@ export default async function UsersPage() {
                           </form>
                         )}
                         {manageable && <ResetPasswordForm userId={u.id} name={u.name} />}
+                        {manageable && u.totpEnabledAt && (
+                          <form action={resetUserTwoFactorAction} className="mt-1">
+                            <input type="hidden" name="userId" value={u.id} />
+                            <Button size="sm" variant="ghost" type="submit" title="For staff who lost their phone and recovery codes">
+                              Reset 2-step
+                            </Button>
+                          </form>
+                        )}
                       </td>
                     </tr>
                   );

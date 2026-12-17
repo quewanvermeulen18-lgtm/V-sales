@@ -51,6 +51,7 @@ export const NAVIGATION: NavSection[] = [
       { href: "/settings/users", label: "Users & Access", icon: "ShieldCheck", anyOf: ["users.manage"] },
       { href: "/settings/audit", label: "Audit Log", icon: "ScrollText", anyOf: ["audit.view"] },
       { href: "/settings/integrations", label: "Integrations", icon: "KeyRound", anyOf: ["integrations.manage"] },
+      { href: "/settings/errors", label: "Error Log", icon: "Bug", anyOf: ["audit.view"] },
     ],
   },
 ];
@@ -63,4 +64,4 @@ export function navigationFor(permissions: ReadonlySet<string>): NavSection[] {
 }
 
 /** Highest roadmap phase that has shipped; departments up to it show as live. */
-export const DELIVERED_PHASE = 6;
+export const DELIVERED_PHASE = 7;

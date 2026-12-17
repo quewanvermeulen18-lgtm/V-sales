@@ -49,7 +49,7 @@ export function ActionForm({
         {state.error && <p role="alert" className="w-full text-sm text-danger">{state.error}</p>}
         {state.ok && state.message && !state.redirectTo && <p role="status" className="w-full text-sm text-success">{state.message}</p>}
         {state.ok && state.secret && (
-          <code className="block w-full select-all break-all rounded-md border border-accent bg-accent-soft px-3 py-2 font-mono text-xs" data-secret>
+          <code className="block w-full select-all whitespace-pre-line break-all rounded-md border border-accent bg-accent-soft px-3 py-2 font-mono text-xs" data-secret>
             {state.secret}
           </code>
         )}

@@ -1,5 +1,6 @@
 "use server";
 
+import { logServerError } from "@/server/error-log";
 import { revalidatePath } from "next/cache";
 import { onDealConfirmed } from "@/server/automation/engine";
 import { redirect } from "next/navigation";
@@ -20,7 +21,7 @@ import { generateCommissions } from "@/server/commissions";
 function fail(e: unknown, what: string): FormState {
   if (e instanceof AuthorizationError) return { error: e.message };
   if (typeof e === "object" && e && "code" in e && (e as { code: string }).code === "P2002") return { error: "This lead already has a sale recorded." };
-  console.error(`${what} failed`, e);
+  logServerError("action", what, e);
   return { error: "Something went wrong. Please try again." };
 }
 

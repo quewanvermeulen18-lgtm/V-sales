@@ -1,5 +1,6 @@
 "use server";
 
+import { logServerError } from "@/server/error-log";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import type { EmployeePosition } from "@prisma/client";
@@ -112,7 +113,7 @@ export async function createUserAction(_prev: ActionState, formData: FormData): 
     return { ok: true };
   } catch (e) {
     if (e instanceof AuthorizationError) return { error: e.message };
-    console.error("createUserAction failed", e);
+    logServerError("action", "createUserAction", e);
     return { error: "Could not create the user. Please try again." };
   }
 }
@@ -176,7 +177,30 @@ export async function resetUserPasswordAction(_prev: ActionState, formData: Form
     return { ok: true };
   } catch (e) {
     if (e instanceof AuthorizationError) return { error: e.message };
-    console.error("resetUserPasswordAction failed", e);
+    logServerError("action", "resetUserPasswordAction", e);
     return { error: "Could not reset the password. Please try again." };
   }
+}
+
+/** Turns off two-step sign-in for another user who lost their phone and recovery codes. Ends their sessions. */
+export async function resetUserTwoFactorAction(formData: FormData): Promise<void> {
+  const actor = await authorize("users.manage");
+  const userId = String(formData.get("userId") ?? "");
+  if (!userId || userId.length > 40) throw new AuthorizationError("Invalid request.");
+  if (userId === actor.id) throw new AuthorizationError("Manage your own two-step sign-in from your account page.");
+  const target = await db.user.findUnique({ where: { id: userId }, include: { role: true } });
+  if (!target) throw new AuthorizationError("User not found.");
+  if (!canAssignRole(actor.role, target.role.key as RoleKey)) throw new AuthorizationError("Your role cannot manage this account.");
+  if (isOwnerEmail(target.email)) throw new AuthorizationError("Only the owner can change the owner's two-step sign-in.");
+  const { ip } = await requestMeta();
+  await db.$transaction(async (tx) => {
+    await tx.user.update({
+      where: { id: userId },
+      data: { totpSecret: null, totpEnabledAt: null, totpLastStep: null, recoveryCodes: [] },
+    });
+    await tx.loginChallenge.deleteMany({ where: { userId } });
+    await tx.session.deleteMany({ where: { userId } });
+    await audit({ actorId: actor.id, action: "user.two_factor_reset", entityType: "User", entityId: userId, before: { enabled: !!target.totpEnabledAt }, ipAddress: ip }, tx);
+  });
+  revalidatePath("/settings/users");
 }
