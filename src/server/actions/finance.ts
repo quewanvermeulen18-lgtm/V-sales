@@ -19,6 +19,7 @@ import {
   invoiceStatusAfterPayments,
   nextInvoiceNumber,
   STEP_LABEL,
+  allocateClawbacks,
   STEP_PERMISSION,
   STEP_TO,
   stepRefusal,
@@ -279,14 +280,25 @@ async function recordPayout(formData: FormData): Promise<FormState> {
       });
       if (!recs.length) throw new Refusal("Nothing payable for this person in that currency.");
       const total = recs.reduce((t, r) => t + cents(n(r.amount)), 0) / 100;
+      // Clawbacks owed by this person in this currency are deducted first (oldest first). Rows are locked so two payouts can't recover the same amount.
+      const owed = await tx.$queryRaw<{ id: string; outstanding: string }[]>`
+        SELECT id, (amount - recovered)::text AS outstanding FROM "CommissionClawback"
+        WHERE "employeeId" = ${v.employeeId} AND currency = ${v.currency} AND recovered < amount
+        ORDER BY "createdAt" ASC FOR UPDATE`;
+      const split = allocateClawbacks(total, owed.map((o) => ({ id: o.id, outstanding: Number(o.outstanding) })));
       const payment = await tx.payment.create({
-        data: { direction: "OUTGOING", amount: total, currency: v.currency, method: v.method, reference: v.reference, paidAt: v.paidAt, employeeId: v.employeeId, recordedById: user.id, notes: v.notes },
+        data: { direction: "OUTGOING", amount: split.net, currency: v.currency, method: v.method, reference: v.reference, paidAt: v.paidAt, employeeId: v.employeeId, recordedById: user.id, notes: v.notes },
       });
       const res = await tx.commissionRecord.updateMany({ where: { id: { in: recs.map((r) => r.id) }, status: "PAYABLE" }, data: { status: "PAID", paymentId: payment.id, paidAt: v.paidAt } });
       if (res.count !== recs.length) throw new Refusal("Some commissions changed while paying. Nothing was recorded; reload and try again.");
-      await audit({ actorId: user.id, action: "payment.payout", entityType: "Payment", entityId: payment.id, after: { employeeId: v.employeeId, amount: total, currency: v.currency, reference: v.reference, commissionIds: recs.map((r) => r.id) }, ipAddress: ip }, tx);
+      for (const d of split.deductions) {
+        await tx.clawbackDeduction.create({ data: { clawbackId: d.id, paymentId: payment.id, amount: d.amount } });
+        await tx.commissionClawback.update({ where: { id: d.id }, data: { recovered: { increment: d.amount } } });
+        await audit({ actorId: user.id, action: "commission.clawback.recover", entityType: "CommissionClawback", entityId: d.id, after: { paymentId: payment.id, amount: d.amount }, ipAddress: ip }, tx);
+      }
+      await audit({ actorId: user.id, action: "payment.payout", entityType: "Payment", entityId: payment.id, after: { employeeId: v.employeeId, gross: total, clawbackDeducted: split.deducted, amount: split.net, currency: v.currency, reference: v.reference, commissionIds: recs.map((r) => r.id) }, ipAddress: ip }, tx);
       for (const r of recs) await audit({ actorId: user.id, action: "commission.paid", entityType: "CommissionRecord", entityId: r.id, before: { status: "PAYABLE" }, after: { status: "PAID", paymentId: payment.id }, ipAddress: ip }, tx);
-      return { total, count: recs.length };
+      return { total: split.net, deducted: split.deducted, count: recs.length };
     });
     revalidateFinance();
     return { ok: true, message: `Paid ${formatMoney(result.total, v.currency)} to ${emp.firstName} ${emp.lastName} for ${result.count} commission${result.count === 1 ? "" : "s"}.` };

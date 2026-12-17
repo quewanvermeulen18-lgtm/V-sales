@@ -184,8 +184,8 @@ const StatusSchema = z
  * PENDING → CONFIRMED / CANCELLED, CONFIRMED → REFUNDED / CANCELLED.
  * Confirming or refunding needs team or agency-wide access: closers can
  * cancel their own pending sale but can't confirm their own revenue.
- * Unpaid commissions on a cancelled/refunded sale are voided; if any
- * commission is already paid the change is refused (a clawback is needed).
+ * Unpaid commissions on a cancelled/refunded sale are voided; paid ones
+ * become clawbacks, deducted from that person's next payouts.
  */
 export async function setDealStatusAction(_prev: FormState, formData: FormData): Promise<FormState> {
   try {
@@ -200,9 +200,15 @@ export async function setDealStatusAction(_prev: FormState, formData: FormData):
     const { ip } = await requestMeta();
     const result = await db.$transaction(async (tx) => {
       let voidedCount = 0;
+      let clawbackCount = 0;
       if (v.status !== "CONFIRMED") {
-        const paid = await tx.commissionRecord.count({ where: { dealId: v.id, status: "PAID" } });
-        if (paid) throw new AuthorizationError(`${paid} commission${paid === 1 ? " has" : "s have"} already been paid on this sale. Clawbacks aren't automated yet: settle it with the employee, then ask an admin to correct the records.`);
+        // Paid commissions stay paid (the money went out); the amount is recovered from the person's next payouts.
+        const paid = await tx.commissionRecord.findMany({ where: { dealId: v.id, status: "PAID", clawback: null }, select: { id: true, employeeId: true, amount: true, currency: true } });
+        for (const p of paid) {
+          const cb = await tx.commissionClawback.create({ data: { commissionId: p.id, employeeId: p.employeeId, amount: p.amount, currency: p.currency, reason: `Sale ${DEAL_STATUS_LABELS[v.status].toLowerCase()}: ${v.reason ?? ""}`.trim(), createdById: user.id } });
+          await audit({ actorId: user.id, action: "commission.clawback", entityType: "CommissionClawback", entityId: cb.id, after: { commissionId: p.id, employeeId: p.employeeId, amount: Number(p.amount), currency: p.currency, reason: v.reason }, ipAddress: ip }, tx);
+        }
+        clawbackCount = paid.length;
         const open = await tx.commissionRecord.findMany({ where: { dealId: v.id, status: { notIn: ["PAID", "VOID"] } }, select: { id: true, status: true } });
         if (open.length) {
           await tx.commissionRecord.updateMany({ where: { id: { in: open.map((o) => o.id) } }, data: { status: "VOID" } });
@@ -216,14 +222,14 @@ export async function setDealStatusAction(_prev: FormState, formData: FormData):
       await audit({ actorId: user.id, action: `deal.${v.status.toLowerCase()}`, entityType: "Deal", entityId: v.id, before: { status: before.status }, after: { status: v.status, reason: v.reason, commissionsVoided: voidedCount }, ipAddress: ip }, tx);
       // Confirming a sale creates its commission records (PENDING) from the staff agreements.
       const generated = v.status === "CONFIRMED" ? await generateCommissions(tx, v.id, user.id, ip) : null;
-      return { voidedCount, generated };
+      return { voidedCount, clawbackCount, generated };
     });
     revalidatePath(`/deals/${v.id}`);
     revalidatePath("/deals");
     const voided = result.voidedCount;
     const gen = result.generated;
     const genMsg = gen ? ` ${gen.created} commission record${gen.created === 1 ? "" : "s"} created.${gen.notes.length ? " " + gen.notes.join(" ") : ""}` : "";
-    return { ok: true, message: `Marked ${DEAL_STATUS_LABELS[v.status].toLowerCase()}.${voided ? ` ${voided} unpaid commission${voided === 1 ? "" : "s"} voided.` : ""}${genMsg}` };
+    return { ok: true, message: `Marked ${DEAL_STATUS_LABELS[v.status].toLowerCase()}.${voided ? ` ${voided} unpaid commission${voided === 1 ? "" : "s"} voided.` : ""}${result.clawbackCount ? ` ${result.clawbackCount} paid commission${result.clawbackCount === 1 ? " is" : "s are"} now a clawback, deducted from the next payout.` : ""}${genMsg}` };
   } catch (e) {
     return fail(e, "setDealStatusAction");
   }

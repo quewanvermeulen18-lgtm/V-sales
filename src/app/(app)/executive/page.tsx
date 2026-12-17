@@ -3,7 +3,7 @@ import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 import { requirePagePermission } from "@/lib/auth/guards";
 import { db } from "@/lib/db";
-import { NAVIGATION } from "@/lib/navigation";
+import { DELIVERED_PHASE, NAVIGATION } from "@/lib/navigation";
 import { formatNumber, formatDateTime } from "@/lib/format";
 import { hoursAgo } from "@/lib/dates";
 import { PageHeader } from "@/components/ui/page-header";
@@ -60,7 +60,7 @@ export default async function ExecutivePage() {
                 <Link href={d.href} className="flex items-center gap-3 px-5 py-3 text-sm hover:bg-surface-2">
                   <span className="w-6 text-xs tabular-nums text-subtle">{d.code}</span>
                   <span className="flex-1">{d.label}</span>
-                  <Badge tone={d.phase === 1 ? "success" : "warning"}>{d.phase === 1 ? "Live" : `Phase ${d.phase}`}</Badge>
+                  <Badge tone={(d.phase ?? 1) <= DELIVERED_PHASE ? "success" : "warning"}>{(d.phase ?? 1) <= DELIVERED_PHASE ? "Live" : `Phase ${d.phase}`}</Badge>
                 </Link>
               </li>
             ))}

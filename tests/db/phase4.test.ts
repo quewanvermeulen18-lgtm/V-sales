@@ -249,4 +249,34 @@ describe.skipIf(!hasTestDb)("Phase 4: finance", () => {
       expect(after.commissions.PAID.total).toBe(1500);
     });
   });
+
+  describe("clawbacks", () => {
+    it("refunding a sale with a paid commission creates a clawback deducted from the next payout", async () => {
+      currentUser = founder.session;
+      const r = await setDealStatusAction({}, form({ id: dealId, status: "REFUNDED", reason: "Client chargeback" }));
+      expect(r.ok).toBe(true);
+      const cb = await prisma.commissionClawback.findFirstOrThrow({ where: { employeeId: closer.employee!.id } });
+      expect(Number(cb.amount)).toBe(1500);
+      // The setter's payable record was voided, not clawed back.
+      expect((await prisma.commissionRecord.findUniqueOrThrow({ where: { id: recs.setter } })).status).toBe("VOID");
+
+      // A new sale for the closer: 5% of 8,000 = 400, less than the 1,500 owed.
+      const d2 = await prisma.deal.create({ data: { clientId, title: "Second", dealValue: 8000, agencyRevenue: 1600, currency: "USD", status: "PENDING", closedAt: new Date(), closerId: closer.employee!.id } });
+      await setDealStatusAction({}, form({ id: d2.id, status: "CONFIRMED" }));
+      const rec = await prisma.commissionRecord.findFirstOrThrow({ where: { dealId: d2.id, party: "CLOSER" } });
+      expect(Number(rec.amount)).toBe(400);
+      await prisma.commissionRecord.update({ where: { id: rec.id }, data: { status: "PAYABLE" } });
+      const q = (await payoutQueue(founder.session)).find((x) => x.employeeId === closer.employee!.id)!;
+      expect(q).toMatchObject({ amount: 400, deducted: 400, net: 0 });
+      expect(await fin.recordPayoutAction({}, form({ employeeId: closer.employee!.id, currency: "USD", paidAt: today(), reference: "OFFSET-1" }))).toBeUndefined();
+      const paidRec = await prisma.commissionRecord.findUniqueOrThrow({ where: { id: rec.id }, include: { payment: true } });
+      expect(paidRec.status).toBe("PAID");
+      expect(Number(paidRec.payment!.amount)).toBe(0);
+      const after = await prisma.commissionClawback.findUniqueOrThrow({ where: { id: cb.id }, include: { deductions: true } });
+      expect(Number(after.recovered)).toBe(400);
+      expect(after.deductions).toHaveLength(1);
+      // Can't over-recover, enforced by the database too.
+      await expect(prisma.commissionClawback.update({ where: { id: cb.id }, data: { recovered: 2000 } })).rejects.toThrow();
+    });
+  });
 });

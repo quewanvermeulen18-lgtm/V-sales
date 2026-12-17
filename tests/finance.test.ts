@@ -103,3 +103,13 @@ it("expense category labels fall back to the stored text", () => {
   expect(expenseCategoryLabel("SOFTWARE")).toBe("Software & tools");
   expect(expenseCategoryLabel("Legacy thing")).toBe("Legacy thing");
 });
+
+describe("clawbacks", () => {
+  it("deducts oldest first, never more than the payout or what's owed", async () => {
+    const { allocateClawbacks } = await import("@/lib/finance");
+    expect(allocateClawbacks(1000, [{ id: "a", outstanding: 300 }, { id: "b", outstanding: 200 }])).toEqual({ deductions: [{ id: "a", amount: 300 }, { id: "b", amount: 200 }], deducted: 500, net: 500 });
+    expect(allocateClawbacks(250, [{ id: "a", outstanding: 300 }, { id: "b", outstanding: 200 }])).toEqual({ deductions: [{ id: "a", amount: 250 }], deducted: 250, net: 0 });
+    expect(allocateClawbacks(100.1, [])).toEqual({ deductions: [], deducted: 0, net: 100.1 });
+    expect(allocateClawbacks(0.3, [{ id: "a", outstanding: 0.1 }, { id: "b", outstanding: 0.2 }]).net).toBe(0);
+  });
+});

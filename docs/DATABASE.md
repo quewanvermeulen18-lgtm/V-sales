@@ -9,6 +9,7 @@ PostgreSQL, managed with Prisma migrations. Schema: `prisma/schema.prisma`.
 | `20261215060529_init` | 2026-12-15 | Initial schema: all entities below, indexes, CHECK constraints, append-only audit trigger | No (new database) |
 | `20261215131916_client_owner_and_logo` | 2026-12-15 | Client owner name and picture columns | No (additive) |
 | `20261216210736_exchange_rates` | 2026-12-16 | `ExchangeRate` table for manual FX rates (unique currency + date, CHECK rate > 0) | No (additive) |
+| `20261217194822_commission_clawbacks` | 2026-12-17 | `CommissionClawback`, `ClawbackDeduction`; payment CHECK allows a zero OUTGOING payment | No (additive; one CHECK relaxed) |
 
 Rule: every schema change goes through a migration, is listed here, and destructive
 changes (dropping columns/tables, data rewrites) need founder approval first.
@@ -22,7 +23,7 @@ changes (dropping columns/tables, data rewrites) need founder approval first.
 | Clients | `Client`, `ClientContact`, `Contract` | `Client` holds the owner name and an optional picture (bytea, PNG/JPEG/WebP ≤ 1 MB by CHECK), served by `/api/clients/[id]/logo` with scope checks. |
 | Campaigns | `Campaign`, `CampaignMember` | Many campaigns per client; employees assigned via `CampaignMember` |
 | CRM | `Lead`, `LeadActivity`, `Appointment`, `Opportunity`, `Deal` | Pipeline status on `Lead`; `Opportunity` = closer's working record; `Deal` = the closed **sale** |
-| Commissions | `CommissionAgreement`, `CommissionTier`, `CommissionRecord` | Agreements for clients (what they pay us) and employees (setter, closer, manager override, management). Types: percentage, fixed, tiered |
+| Commissions | `CommissionAgreement`, `CommissionTier`, `CommissionRecord`, `CommissionClawback`, `ClawbackDeduction` | Agreements for clients (what they pay us) and employees (setter, closer, manager override, management). Types: percentage, fixed, tiered |
 | Money | `Invoice`, `Payment`, `Expense`, `ExchangeRate` | Payment `direction`: INCOMING (client → agency) or OUTGOING (payouts). `ExchangeRate.rateToBase` = value of one unit in `BASE_CURRENCY` from `effectiveDate`; used only when reporting |
 | Performance | `Target`, `PerformanceRecord`, `Task` | `PerformanceRecord` is a daily rollup cache; source of truth stays in activities/deals |
 | System | `Notification`, `AutomationRule`, `AutomationLog`, `AuditLog`, `IntegrationCredential`, `Setting` | |

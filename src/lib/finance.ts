@@ -172,3 +172,24 @@ export const EXPENSE_CATEGORY_LABELS: Record<ExpenseCategory, string> = {
 export function expenseCategoryLabel(c: string): string {
   return (EXPENSE_CATEGORY_LABELS as Record<string, string>)[c] ?? c;
 }
+
+// ─── Clawbacks ───────────────────────────────────────────────────────────────
+
+/**
+ * Splits a payout's gross amount between outstanding clawbacks (oldest first)
+ * and what is actually paid. Never deducts more than the gross or than a
+ * clawback still owes. Amounts in cents to avoid float drift.
+ */
+export function allocateClawbacks(gross: number, owed: { id: string; outstanding: number }[]) {
+  let left = Math.round(gross * 100);
+  const deductions: { id: string; amount: number }[] = [];
+  for (const c of owed) {
+    if (left <= 0) break;
+    const take = Math.min(left, Math.round(c.outstanding * 100));
+    if (take <= 0) continue;
+    deductions.push({ id: c.id, amount: take / 100 });
+    left -= take;
+  }
+  const deducted = deductions.reduce((t, d) => t + Math.round(d.amount * 100), 0) / 100;
+  return { deductions, deducted, net: left / 100 };
+}

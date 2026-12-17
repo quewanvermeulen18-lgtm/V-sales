@@ -232,24 +232,29 @@ describe.skipIf(!hasTestDb)("Phase 3 actions", () => {
       expect((await updateDealAction({}, form({ id: dealId, title: "Edit", dealValue: "1", agencyRevenue: "1", closedAt: today() }))).error).toMatch(/can't be edited/);
     });
 
-    it("a refund needs a reason, voids unpaid commissions and is blocked by paid ones", async () => {
+    it("a refund needs a reason, voids unpaid commissions and turns paid ones into clawbacks", async () => {
       const agreement = await prisma.commissionAgreement.create({ data: { name: "Closer 10%", party: "CLOSER", type: "PERCENTAGE", percentageRate: 10, employeeId: closer.employee!.id, effectiveFrom: new Date("2026-01-01") } });
       const payment = await prisma.payment.create({ data: { direction: "OUTGOING", amount: 90, paidAt: new Date(), employeeId: closer.employee!.id, recordedById: founder.user.id } });
       const paid = await prisma.commissionRecord.create({ data: { dealId, employeeId: closer.employee!.id, agreementId: agreement.id, party: "CLOSER", basisAmount: 900, amount: 90, status: "PAID", paymentId: payment.id, paidAt: new Date() } });
       const open = await prisma.commissionRecord.create({ data: { dealId, employeeId: setter.employee!.id, agreementId: agreement.id, party: "SETTER", basisAmount: 900, amount: 45, status: "APPROVED" } });
       currentUser = manager.session;
       expect((await setDealStatusAction({}, form({ id: dealId, status: "REFUNDED" }))).fieldErrors?.reason).toBeTruthy();
-      expect((await setDealStatusAction({}, form({ id: dealId, status: "REFUNDED", reason: "Chargeback" }))).error).toMatch(/already been paid/);
-      expect((await prisma.deal.findUniqueOrThrow({ where: { id: dealId } })).status).toBe("CONFIRMED");
-      expect((await prisma.commissionRecord.findUniqueOrThrow({ where: { id: open.id } })).status).toBe("APPROVED");
-      // Without the paid record the refund goes through and the open one is voided.
-      await prisma.commissionRecord.delete({ where: { id: paid.id } });
       const r = await setDealStatusAction({}, form({ id: dealId, status: "REFUNDED", reason: "Chargeback" }));
       expect(r.ok).toBe(true);
       expect(r.message).toMatch(/1 unpaid commission voided/);
+      expect(r.message).toMatch(/1 paid commission is now a clawback/);
       expect((await prisma.commissionRecord.findUniqueOrThrow({ where: { id: open.id } })).status).toBe("VOID");
+      expect((await prisma.commissionRecord.findUniqueOrThrow({ where: { id: paid.id } })).status).toBe("PAID");
+      const cb = await prisma.commissionClawback.findUniqueOrThrow({ where: { commissionId: paid.id } });
+      expect(Number(cb.amount)).toBe(90);
+      expect(cb.employeeId).toBe(closer.employee!.id);
       expect(await prisma.auditLog.count({ where: { action: "commission.void", entityId: open.id } })).toBe(1);
+      expect(await prisma.auditLog.count({ where: { action: "commission.clawback", entityId: cb.id } })).toBe(1);
       expect(await prisma.auditLog.count({ where: { action: "deal.refunded", entityId: dealId } })).toBe(1);
+      // Tidy up for the reporting checks below (test only).
+      await prisma.commissionClawback.delete({ where: { id: cb.id } });
+      await prisma.commissionRecord.delete({ where: { id: paid.id } });
+      await prisma.payment.delete({ where: { id: payment.id } });
       // Back to confirmed for the reporting checks below (direct DB edit, test only).
       await prisma.deal.update({ where: { id: dealId }, data: { status: "CONFIRMED" } });
     });
