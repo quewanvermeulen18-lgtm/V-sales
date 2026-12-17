@@ -1,8 +1,9 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { onLeadsCreated } from "@/server/automation/engine";
+import { findDuplicates } from "@/server/lead-duplicates";
 import { z } from "zod";
-import type { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
 import { audit } from "@/lib/audit";
 import { authorize, AuthorizationError } from "@/lib/auth/guards";
@@ -37,25 +38,6 @@ async function scopedLead(user: SessionUser, id: string) {
 }
 
 /** Leads (anywhere in the agency) sharing this email or phone, excluding `exceptId`. */
-async function findDuplicates(email: string | null, phone: string | null, exceptId?: string) {
-  const emailNormalized = normalizeEmail(email);
-  const phoneNormalized = normalizePhone(phone);
-  const or: Prisma.LeadWhereInput[] = [];
-  if (emailNormalized) or.push({ emailNormalized });
-  if (phoneNormalized) or.push({ phoneNormalized });
-  if (!or.length) return { emailNormalized, phoneNormalized, matches: [] as { id: string; by: "email" | "phone" }[] };
-  const rows = await db.lead.findMany({
-    where: { OR: or, ...(exceptId ? { id: { not: exceptId } } : {}) },
-    select: { id: true, emailNormalized: true, phoneNormalized: true },
-    take: 5,
-  });
-  return {
-    emailNormalized,
-    phoneNormalized,
-    matches: rows.map((r) => ({ id: r.id, by: (emailNormalized && r.emailNormalized === emailNormalized ? "email" : "phone") as "email" | "phone" })),
-  };
-}
-
 const LeadSchema = z.object({
   fullName: z.string().trim().min(2, "Enter the lead's name.").max(160),
   email: optEmail,
@@ -112,7 +94,7 @@ export async function createLeadAction(_prev: FormState, formData: FormData): Pr
       await audit({ actorId: user.id, action: "lead.create", entityType: "Lead", entityId: lead.id, after: { fullName: v.fullName, ownerId, campaignId: v.campaignId }, ipAddress: ip }, tx);
       return lead;
     });
-    if (ownerId && ownerId !== user.employeeId) await notifyAssignee(ownerId, lead.id, lead.fullName);
+    await onLeadsCreated([lead.id], user.id);
     revalidatePath("/crm");
     return { ok: true, redirectTo: `/crm/${lead.id}` };
   } catch (e) {
@@ -362,6 +344,7 @@ export async function importLeadsAction(_prev: ImportResult, formData: FormData)
 
     const { ip } = await requestMeta();
     let created = 0;
+    const createdIds: string[] = [];
     if (fresh.length) {
       created = await db.$transaction(
         async (tx) => {
@@ -389,6 +372,7 @@ export async function importLeadsAction(_prev: ImportResult, formData: FormData)
               data: leads.map((l) => ({ leadId: l.id, actorId: user.id, type: "IMPORT" as const, content: `Imported from ${file.name.slice(0, 120)}` })),
             });
             n += leads.length;
+            createdIds.push(...leads.map((l) => l.id));
           }
           await audit(
             {
@@ -405,10 +389,7 @@ export async function importLeadsAction(_prev: ImportResult, formData: FormData)
         { timeout: 60_000 },
       );
     }
-    if (ownerId && created && ownerId !== user.employeeId) {
-      const emp = await db.employee.findUnique({ where: { id: ownerId }, select: { userId: true } });
-      if (emp?.userId) await db.notification.create({ data: { userId: emp.userId, title: `${created} imported lead${created === 1 ? "" : "s"} assigned to you`, link: "/crm?owner=me", severity: "INFO" } });
-    }
+    await onLeadsCreated(createdIds, user.id);
     revalidatePath("/crm");
     return {
       ok: true,

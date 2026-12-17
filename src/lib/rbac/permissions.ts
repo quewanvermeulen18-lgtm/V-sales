@@ -42,9 +42,8 @@ export const PERMISSIONS = {
   "commissions.pay": "Mark commissions payable / paid",
 
   "performance.view": "View performance analytics (scoped by role)",
-  "ai.use": "Use the AI Intelligence Centre",
   "automation.manage": "Configure automation rules",
-  "integrations.manage": "Manage integration credentials",
+  "integrations.manage": "Manage integrations and API keys",
 
   "portal.view": "Client portal: own campaigns and reports",
 } as const;
@@ -99,7 +98,6 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<RoleKey, Permission[]> = {
     "leads.import",
     "deals.manage",
     "commissions.verify",
-    "ai.use",
   ],
   APPOINTMENT_SETTER: [...SALES_REP_BASE],
   SALES_CLOSER: [...SALES_REP_BASE, "deals.manage"],

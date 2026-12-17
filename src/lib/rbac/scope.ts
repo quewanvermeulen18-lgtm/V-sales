@@ -29,3 +29,9 @@ export const getScopeContext = cache(async (user: SessionUser): Promise<ScopeCon
     teamEmployeeIds,
   };
 });
+
+/** Scope of any user (not just the signed-in one), for background jobs that act on their behalf. */
+export async function scopeContextFor(u: { scope: ScopeContext["scope"]; employeeId: string | null; clientId: string | null }): Promise<ScopeContext> {
+  const teamEmployeeIds = u.scope === "TEAM" && u.employeeId ? await resolveTeam(u.employeeId) : [];
+  return { scope: u.scope, employeeId: u.employeeId, clientId: u.clientId, teamEmployeeIds };
+}

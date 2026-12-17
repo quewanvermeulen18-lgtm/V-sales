@@ -1,6 +1,6 @@
 # Project Status — V Sales Command Center
 
-_Last updated: 2026-12-16 · Current phase: **Phase 5 complete**, Phase 6 next_
+_Last updated: 2026-12-17 · Current phase: **Phase 6 complete**, Phase 7 next_
 
 ## Roadmap
 
@@ -11,8 +11,8 @@ _Last updated: 2026-12-16 · Current phase: **Phase 5 complete**, Phase 6 next_
 | 3 Sales operations | Campaigns, appointments, pipeline board, deals, targets | ✅ Done |
 | 4 Financial operations | Revenue, commission engine, payments, expenses, P&L, FX | ✅ Done |
 | 5 Analytics | Performance centre, leaderboards, reports, comparisons | ✅ Done |
-| 6 AI & automation | AI assistant (DB tool calls), automation engine, notifications, summaries, integrations API | ⏭ Next |
-| 7 Production | Security testing, performance, mobile polish, error monitoring, deployment | Planned |
+| 6 Automation & integrations | Automation engine, notifications, daily/weekly summaries, integrations API (the AI assistant was dropped at the owner's request) | ✅ Done |
+| 7 Production | Security testing, performance, mobile polish, error monitoring, deployment | ⏭ Next |
 
 ## Completed features (implemented and tested)
 
@@ -49,38 +49,43 @@ _Last updated: 2026-12-16 · Current phase: **Phase 5 complete**, Phase 6 next_
 - **Financial Centre overview**: cash received, expenses, commission paid out and net profit for the chosen period; outstanding and overdue invoices; 6-month profit-and-loss chart with net per month; revenue by client and by campaign; commissions by stage; next-30-days view (invoices falling due, approved and payable commission) labelled as expected.
 - **Clawbacks** (decided by the founder 2026-12-17): refunding or cancelling a sale whose commission was already paid now goes through; the paid amount becomes a clawback that is deducted automatically from that person's next payouts in the same currency (oldest first, row-locked, never over-recovered; a payout fully offset is recorded as a zero payment). Shown on the Commissions page and in the payout queue (gross, deduction, net).
 - **Performance Centre** (Department 07, Phase 5): KPI tiles (calls, appointments set, show rate, deals, close rate, agency revenue) compared like-for-like with the same stretch of the previous period; closer leaderboard (calls held, deals, close rate, sales value, revenue) and setter leaderboard (calls, leads contacted, appointments set, show rate, deals set); lead funnel by furthest stage reached; team comparison; campaign comparison (leads, appointments, show rate, deals, lead → deal, money). Filters by period, team and campaign. Money converted with the Financial Centre's exchange rates; anything without a rate is listed, not guessed. Scoped: setters and closers see only themselves, managers their team.
+- **Automation Centre** (Department 08, Phase 6): 12 built-in automations with an on/off switch, "Run now", 30-day run counts and a run history (with errors). New lead, booking and sale-confirmed alerts; follow-up reminders; missing call-outcome reminders; overdue tasks; commissions waiting 3+ days for their step (per scope, never one's own); missed targets; daily summary to founders/admins; weekly summary (managers get their team's); daily performance records; optional auto-assignment of unowned campaign leads to the least-loaded setter (off by default). Runs are idempotent and failed runs retry. Scheduler endpoint `/api/cron/automation` (secret-protected) plus a free GitHub Actions workflow. See docs/AUTOMATION.md.
+- **Integrations API** (System → Integrations, founder only): scoped, revocable, expiring API keys (shown once, stored hashed); `POST /api/v1/leads` (with duplicate detection and new-lead automations), `GET /api/v1/leads`, `/deals`, `/summary`; 120 requests per minute per key; every API-created lead audited.
+- **AI section removed** at the owner's request (page, menu item and `ai.use` permission). Automation is now department 08.
 - **Scorecards** (/performance/[person]): one person's KPIs vs the previous period, 6-month trend chart and table, and the funnel of leads they own. Linked from the leaderboards and the employee profile.
 - **Report export**: CSV of the per-person report for the chosen period and filters (scoped like the page, formula-safe, logged in the audit log).
 - **Accounts**: change your own password (signs out other devices); administrators can set a new password for staff from Users & Access. The owner account cannot be disabled, terminated or have its password set by others.
 - **Executive Office** page: system-wide counts, failed sign-ins (24h), department delivery status, latest system events.
 - **Client Portal**: client users see only their own company, campaigns and results.
 - **Notifications** page with mark-all-read.
-- **Department pages 02–09**: show live record counts and the module scope; no mock data, no dead buttons.
+- **Department pages 02–08**: show live record counts and the module scope; no mock data, no dead buttons.
 - **Seeds**: idempotent baseline seed; optional demo seed for empty dev databases.
 - **Sandbox**: one-click GitHub Codespaces sandbox (own Postgres + demo data + role logins), `npm run sandbox:setup`, hosted-sandbox mode gated by `ALLOW_DEMO_SEED=true`. See docs/SANDBOX.md.
 - **CI**: GitHub Actions runs lint, typecheck, unit + DB tests against Postgres, and build.
 
 ## In development
 
-- Nothing in progress. Phase 6 (AI & automation) starts next.
+- Nothing in progress. Phase 7 (production readiness) starts next.
 
 ## Outstanding (next phases)
 
-- Phase 5–7 as per roadmap.
+- Phase 7 as per roadmap.
+- Email / WhatsApp delivery of notifications and summaries (in-app only for now; needs an email or WhatsApp provider).
+- Outbound webhooks (push events to other tools) and calendar sync are not built yet; the inbound API covers lead capture.
 - Self-service forgot-password by email (needs an email provider); admins can set passwords meanwhile.
-- Follow-up reminders are shown in the CRM; push / email reminders come with the automation engine (Phase 6).
+- Follow-up reminders are in-app notifications (automation engine); email / WhatsApp delivery needs a provider.
 - Invoice email delivery and PDF export (needs an email provider; integrations phase). "Mark as sent" records the status only.
 - Two-factor authentication — Phase 7.
-- Appointment calendar sync (Google / Outlook) and reminders: integrations in Phase 6. `Appointment.externalEventId` is ready for it.
+- Appointment calendar sync (Google / Outlook) is not built yet. `Appointment.externalEventId` is ready for it.
 - Leaderboards follow data scope, so setters and closers only see their own row. An agency-wide "rank only" view for reps is possible if wanted.
-- Scheduled daily / weekly / monthly report emails need the automation engine and an email provider (Phase 6).
+- Daily and weekly summaries arrive as in-app notifications; sending them by email needs an email provider.
 - Automatic exchange-rate feeds (manual entry for now; a free feed can be added in the integrations phase).
 
 ## Known bugs / limitations
 
 - The Command Center dashboard still totals only the base currency (with others listed separately); the Financial Centre converts with the manual exchange rates.
-- Login rate limiting per IP is in-memory (per server instance). DB account lockout is the durable control. Move to Redis/Upstash if running many instances.
-- `PerformanceRecord` rollups are not yet produced (automation engine is Phase 6); the dashboard computes from source tables directly.
+- Login rate limiting per IP is in-memory (per server instance). DB account lockout is the durable control. Move to Redis/Upstash if running many instances. The integrations API rate limit (120/min per key) is in-memory too.
+- `PerformanceRecord` rollups are written daily by the automation engine; dashboards still compute from source tables directly (the rollup is a history cache).
 - Sliding session expiry extends the DB session but not the cookie's expiry until the next sign-in (max 12 h cookie).
 
 ## Database changes
@@ -92,6 +97,7 @@ _Last updated: 2026-12-16 · Current phase: **Phase 5 complete**, Phase 6 next_
 | 2026-12-16 | none | Phase 3 needed no schema change (Campaign, Appointment, Opportunity, Deal and Target existed). |
 | 2026-12-16 | `20261216210736_exchange_rates` | Additive: new `ExchangeRate` table (currency, rate to base, effective date, unique per currency and date, CHECK rate > 0 and ISO code). No existing data changed. Demo seed expense categories now use fixed keys (SOFTWARE, ADVERTISING, CONTRACTORS); older free-text categories still display as typed. |
 | 2026-12-17 | `20261217194822_commission_clawbacks` | Additive: `CommissionClawback` and `ClawbackDeduction` tables with CHECKs (positive amounts, never over-recovered). The payment CHECK now also allows a zero OUTGOING payment (a payout fully offset by clawbacks). No existing data changed. |
+| 2026-12-17 | `20261217201500_automation_and_api_keys` | Additive: `AutomationRule.key` (unique, built-in automation id), `AutomationLog.dedupeKey` (unique per rule; makes runs idempotent), new `ApiKey` table (hashed key, scopes, expiry, revocation). No existing data changed. |
 | 2026-12-15 | `20261215131916_client_owner_and_logo` | Additive: `Client.ownerFirstName`, `ownerLastName`, `logo` (bytea), `logoMimeType`, `logoUpdatedAt`, with a CHECK allowing only PNG/JPEG/WebP up to 1 MB. No data changed. |
 
 ## Technical decisions
@@ -128,14 +134,15 @@ _Last updated: 2026-12-16 · Current phase: **Phase 5 complete**, Phase 6 next_
 | DB integration on real Postgres (constraints, audit, dashboard and client numbers, Phase 2 actions, Phase 3 actions: campaigns, members, booking, outcomes, reschedule, pipeline scope, deals and revenue suggestion, confirmation rules, refunds and commission voiding, campaign metrics, targets and visibility) | Passing |
 | DB integration, Phase 4 (agreements and overlaps, commission generation incl. overrides and idempotency, scope, separation of duties, payable permission, payout, void rules, invoice numbering / duplicates / overpayment incl. concurrent payments / draft and void rules, expenses audit, FX and overview totals) | Passing |
 | Clawbacks (refund creates clawback, payout deducts and records a zero payment when fully offset, over-recovery blocked); Phase 5 (per-person metrics from source rows, refunded deals excluded, FX conversion, manager / setter scope, team and campaign filters, CSV export scope and audit) | Passing |
-| Total | 146 tests in 15 files |
+| Phase 6 (automation catalogue, calendar helpers, API key generation / parsing; run-once de-duplication and retry, disabled rules, new-lead alerts, auto-assign, follow-up and missing-outcome sweeps, daily figures with FX, performance rollup, permission checks, API auth / scopes / validation / duplicates / pagination / revocation, summary endpoint, cron secret) | Passing |
+| Total | 169 tests in 17 files |
 | Browser (Playwright, production build): Phase 3 flows as admin (campaign create + member, lead → book → reschedule → record sale → confirm, pipeline menu and drag moves, target create), setter and closer restrictions (404s, no confirm button), mobile overflow on all new pages | 35 / 35 checks passing (manual script, not yet in CI) |
 | Browser (Playwright, production build): Phase 4 as founder (overview, payout with confirmation, invoice from a sale + partial payment, expense, FX rate, agreement form), setter (only own commissions, no invoices), manager bulk verify, mobile overflow, no console errors | 27 / 27 checks passing |
 | Browser (Playwright, production build): Phase 5 as founder (leaderboards, funnel, comparisons, CSV download, team filter, scorecard, executive Live badge), setter (own data only, no team filter, other scorecards 404), mobile overflow | All passing |
+| Browser (Playwright, production build): Phase 6 as founder (no AI in menu, /ai 404, Automation page, switch off/on, run now, filtered history, create key shown once, API create lead / summary / wrong scope 403 / revoked 401, notifications), setter 404 on Automation and Integrations, mobile overflow, no page errors | 22 / 22 checks passing |
 | Lint / typecheck / production build | Passing |
 
 ## Next development tasks
 
-1. Automation engine: rules on triggers (lead created, appointment booked, no-show, deal confirmed…), follow-up reminders and notifications.
-2. AI assistant that answers from the database through scoped tool calls (never invents numbers).
+1. Phase 7: security review, two-factor sign-in, error monitoring, performance, deployment guide.
 3. Daily / weekly summaries and integrations API.

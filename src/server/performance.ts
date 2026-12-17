@@ -72,7 +72,7 @@ export interface PersonMetrics {
 }
 
 /** Metrics per person for a set of employees over one range. */
-async function personMetrics(employees: { id: string; firstName: string; lastName: string; position: string; userId: string | null; teamId: string | null; team: { name: string } | null }[], range: Range, campaignId?: string): Promise<PersonMetrics[]> {
+export async function personMetrics(employees: { id: string; firstName: string; lastName: string; position: string; userId: string | null; teamId: string | null; team: { name: string } | null }[], range: Range, campaignId?: string): Promise<PersonMetrics[]> {
   if (!employees.length) return [];
   const ids = employees.map((e) => e.id);
   const userIds = employees.map((e) => e.userId).filter((x): x is string => !!x);
@@ -143,7 +143,7 @@ async function scopedEmployees(user: SessionUser, f: { teamId?: string; employee
   });
 }
 
-function totals(rows: PersonMetrics[]) {
+export function totals(rows: PersonMetrics[]) {
   const s = (k: keyof PersonMetrics) => rows.reduce((t, r) => t + (r[k] as number), 0);
   const attended = s("attendedAsSetter");
   const noShows = s("noShowsAsSetter");
@@ -166,6 +166,16 @@ function totals(rows: PersonMetrics[]) {
   };
 }
 export type PerformanceTotals = ReturnType<typeof totals>;
+
+/** Metrics for every active sales employee (agency-wide, no viewer scope). For automations only. */
+export async function agencySalesMetrics(range: Range) {
+  const employees = await db.employee.findMany({
+    where: { status: { in: ["ACTIVE", "ONBOARDING", "ON_LEAVE"] }, position: { in: [...SALES_POSITIONS] } },
+    select: { id: true, firstName: true, lastName: true, position: true, userId: true, teamId: true, team: { select: { name: true } } },
+    orderBy: [{ firstName: "asc" }, { lastName: "asc" }],
+  });
+  return personMetrics(employees, range);
+}
 
 async function funnel(user: SessionUser, range: Range, f: { teamId?: string; campaignId?: string; ownerId?: string }) {
   const ctx = await getScopeContext(user);

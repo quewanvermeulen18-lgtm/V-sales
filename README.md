@@ -1,7 +1,7 @@
 # V Sales — Sales Agency Command Center
 
 The central operating system for the V Sales agency: management, sales, clients,
-employees, leads, campaigns, finances, commissions, analytics, AI and automation
+employees, leads, campaigns, finances, commissions, analytics and automation
 in one platform.
 
 **Status:** Phase 1 (Foundation) complete. See [PROJECT_STATUS.md](PROJECT_STATUS.md).

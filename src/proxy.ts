@@ -5,7 +5,8 @@ import { NextResponse, type NextRequest } from "next/server";
  * Real authentication and authorization happen on the server for every page
  * and action (src/lib/auth/guards.ts), so this is not a security boundary.
  */
-const PUBLIC_PATHS = ["/login", "/api/health"];
+// API routes below authenticate themselves (API key / cron secret), not with a session cookie.
+const PUBLIC_PATHS = ["/login", "/api/health", "/api/v1", "/api/cron"];
 
 export function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;

@@ -10,6 +10,7 @@ PostgreSQL, managed with Prisma migrations. Schema: `prisma/schema.prisma`.
 | `20261215131916_client_owner_and_logo` | 2026-12-15 | Client owner name and picture columns | No (additive) |
 | `20261216210736_exchange_rates` | 2026-12-16 | `ExchangeRate` table for manual FX rates (unique currency + date, CHECK rate > 0) | No (additive) |
 | `20261217194822_commission_clawbacks` | 2026-12-17 | `CommissionClawback`, `ClawbackDeduction`; payment CHECK allows a zero OUTGOING payment | No (additive; one CHECK relaxed) |
+| `20261217201500_automation_and_api_keys` | 2026-12-17 | `AutomationRule.key`, `AutomationLog.dedupeKey` (unique per rule), `ApiKey` | No (additive) |
 
 Rule: every schema change goes through a migration, is listed here, and destructive
 changes (dropping columns/tables, data rewrites) need founder approval first.
@@ -26,7 +27,7 @@ changes (dropping columns/tables, data rewrites) need founder approval first.
 | Commissions | `CommissionAgreement`, `CommissionTier`, `CommissionRecord`, `CommissionClawback`, `ClawbackDeduction` | Agreements for clients (what they pay us) and employees (setter, closer, manager override, management). Types: percentage, fixed, tiered |
 | Money | `Invoice`, `Payment`, `Expense`, `ExchangeRate` | Payment `direction`: INCOMING (client → agency) or OUTGOING (payouts). `ExchangeRate.rateToBase` = value of one unit in `BASE_CURRENCY` from `effectiveDate`; used only when reporting |
 | Performance | `Target`, `PerformanceRecord`, `Task` | `PerformanceRecord` is a daily rollup cache; source of truth stays in activities/deals |
-| System | `Notification`, `AutomationRule`, `AutomationLog`, `AuditLog`, `IntegrationCredential`, `Setting` | |
+| System | `Notification`, `AutomationRule`, `AutomationLog`, `AuditLog`, `IntegrationCredential`, `ApiKey`, `Setting` | Built-in automations are matched by `AutomationRule.key`; `AutomationLog.dedupeKey` keeps a run from repeating. `ApiKey` stores only a SHA-256 hash of each key. See docs/AUTOMATION.md |
 
 ### Design decisions
 

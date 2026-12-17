@@ -9,6 +9,8 @@ export interface FormState {
   fieldErrors?: Record<string, string>;
   /** where to go after success (handled by the client form) */
   redirectTo?: string;
+  /** a value shown once after success (e.g. a new API key); never stored in plain text */
+  secret?: string;
 }
 
 export function zodFieldErrors(err: z.ZodError): Record<string, string> {
