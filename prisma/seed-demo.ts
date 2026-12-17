@@ -350,9 +350,9 @@ async function main() {
     const d = new Date(now - m * 30 * DAY - 2 * DAY);
     await db.expense.createMany({
       data: [
-        { category: "Software", description: "CRM, dialer & calendar tools", amount: between(300, 600), incurredAt: d, recordedById: founder.id },
-        { category: "Advertising", description: "Lead-gen ads", amount: between(800, 2200), incurredAt: d, campaignId: pick(campaigns).id, recordedById: founder.id },
-        { category: "Operations", description: "Contractors & admin", amount: between(500, 1500), incurredAt: d, recordedById: founder.id },
+        { category: "SOFTWARE", description: "CRM, dialer & calendar tools", amount: between(300, 600), incurredAt: d, recordedById: founder.id },
+        { category: "ADVERTISING", description: "Lead-gen ads", amount: between(800, 2200), incurredAt: d, campaignId: pick(campaigns).id, recordedById: founder.id },
+        { category: "CONTRACTORS", description: "Contractors & admin", amount: between(500, 1500), incurredAt: d, recordedById: founder.id },
       ],
     });
   }

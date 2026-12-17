@@ -91,6 +91,7 @@ model User {
   commissionsApproved    CommissionRecord[]      @relation("CommissionApprover")
   automationRules        AutomationRule[]
   integrationCredentials IntegrationCredential[]
+  exchangeRates          ExchangeRate[]          @relation("ExchangeRateCreator")
 
   @@index([roleId])
   @@index([clientId])
@@ -686,6 +687,21 @@ model Expense {
   @@index([incurredAt])
   @@index([campaignId])
   @@index([category, incurredAt])
+}
+
+/// Manual exchange rates for reporting. `rateToBase` = how many units of the
+/// base currency (BASE_CURRENCY) one unit of `currency` is worth from
+/// `effectiveDate` until the next rate. Amounts are never stored converted.
+model ExchangeRate {
+  id            String   @id @default(cuid())
+  currency      String   @db.Char(3)
+  rateToBase    Decimal  @db.Decimal(18, 8)
+  effectiveDate DateTime @db.Date
+  createdById   String
+  createdBy     User     @relation("ExchangeRateCreator", fields: [createdById], references: [id], onDelete: Restrict)
+  createdAt     DateTime @default(now()) @db.Timestamptz(6)
+
+  @@unique([currency, effectiveDate])
 }
 
 // ─── Targets, performance & tasks ───────────────────────────────────────────

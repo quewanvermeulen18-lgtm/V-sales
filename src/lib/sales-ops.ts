@@ -4,6 +4,7 @@
  * tests/sales-ops.test.ts.
  */
 import { LEAD_STATUSES, type LeadStatusKey as LeadStatus } from "@/lib/leads";
+import { applyTerms, type AgreementTerms } from "@/lib/finance";
 
 // ─── Lead pipeline ───────────────────────────────────────────────────────────
 
@@ -70,17 +71,7 @@ export function isDealEditable(status: DealStatus): boolean {
   return status === "PENDING";
 }
 
-export interface ClientAgreementTerms {
-  type: "PERCENTAGE" | "FIXED" | "TIERED";
-  basis: "DEAL_VALUE" | "AGENCY_REVENUE";
-  percentageRate: number | null;
-  fixedAmount: number | null;
-  currency: string;
-  tiers: { min: number; max: number | null; rate: number }[];
-}
-
-const cents = (n: number) => Math.round(n * 100) / 100;
-
+export type ClientAgreementTerms = AgreementTerms;
 /**
  * What the agency earns from the client on a sale, per the client's agreement.
  * Percentage: rate × sale value. Fixed: the fixed fee (same currency only).
@@ -91,22 +82,9 @@ const cents = (n: number) => Math.round(n * 100) / 100;
  * enters the amount by hand.
  */
 export function suggestAgencyRevenue(terms: ClientAgreementTerms, dealValue: number, dealCurrency: string): number | null {
-  if (!(dealValue >= 0)) return null;
-  if (terms.type === "FIXED") {
-    return terms.fixedAmount !== null && terms.currency === dealCurrency ? cents(terms.fixedAmount) : null;
-  }
-  if (terms.basis !== "DEAL_VALUE") return null;
-  if (terms.type === "PERCENTAGE") {
-    return terms.percentageRate === null ? null : cents((dealValue * terms.percentageRate) / 100);
-  }
-  if (!terms.tiers.length) return null;
-  let total = 0;
-  for (const t of [...terms.tiers].sort((a, b) => a.min - b.min)) {
-    if (dealValue <= t.min) break;
-    const top = t.max === null ? dealValue : Math.min(dealValue, t.max);
-    total += ((top - t.min) * t.rate) / 100;
-  }
-  return cents(total);
+  // Percentage/tiered of agency revenue would be circular for the client's own fee.
+  if (terms.type !== "FIXED" && terms.basis !== "DEAL_VALUE") return null;
+  return applyTerms(terms, dealValue, dealCurrency);
 }
 
 // ─── Targets ─────────────────────────────────────────────────────────────────

@@ -6,7 +6,7 @@ import { Input, Select } from "@/components/ui/input";
 import type { Option } from "@/server/options";
 
 /** Type-dependent inputs for a commission agreement: rate, fixed amount or tier bands. */
-export function AgreementFields({ contracts, currency, today }: { contracts: Option[]; currency: string; today: string }) {
+export function AgreementFields({ contracts, currency, today, defaultBasis = "DEAL_VALUE" }: { contracts?: Option[]; currency: string; today: string; defaultBasis?: "DEAL_VALUE" | "AGENCY_REVENUE" }) {
   const [type, setType] = useState("PERCENTAGE");
   return (
     <>
@@ -21,7 +21,7 @@ export function AgreementFields({ contracts, currency, today }: { contracts: Opt
         </Field>
         {type !== "FIXED" && (
           <Field name="basis" label="Percentage of" htmlFor="ag-basis">
-            <Select id="ag-basis" name="basis" defaultValue="DEAL_VALUE">
+            <Select id="ag-basis" name="basis" defaultValue={defaultBasis}>
               <option value="DEAL_VALUE">Sale value</option>
               <option value="AGENCY_REVENUE">Agency revenue</option>
             </Select>
@@ -35,12 +35,12 @@ export function AgreementFields({ contracts, currency, today }: { contracts: Opt
           <Field name="fixedAmount" label="Amount per sale" htmlFor="ag-fixed"><Input id="ag-fixed" name="fixedAmount" inputMode="decimal" placeholder="500" /></Field>
         )}
         <Field name="currency" label="Currency" htmlFor="ag-cur"><Input id="ag-cur" name="currency" defaultValue={currency} maxLength={3} className="uppercase" /></Field>
-        <Field name="contractId" label="Contract" htmlFor="ag-contract">
+        {contracts && <Field name="contractId" label="Contract" htmlFor="ag-contract">
           <Select id="ag-contract" name="contractId" defaultValue="">
             <option value="">Not linked</option>
             {contracts.map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}
           </Select>
-        </Field>
+        </Field>}
         <Field name="effectiveFrom" label="Effective from" htmlFor="ag-from"><Input id="ag-from" name="effectiveFrom" type="date" defaultValue={today} required /></Field>
         <Field name="effectiveTo" label="Effective to" htmlFor="ag-to" hint="Leave empty for no end date."><Input id="ag-to" name="effectiveTo" type="date" /></Field>
       </div>

@@ -56,15 +56,17 @@ function ChartTooltip({
 export function RevenueChart({
   data,
   currency,
+  costLabel = "Expenses",
 }: {
   data: { label: string; revenue: number; expenses: number }[];
   currency: string;
+  costLabel?: string;
 }) {
   return (
     <div>
       <div className="mb-3 flex gap-4 text-xs text-muted" aria-hidden>
         <span className="flex items-center gap-1.5"><span className="h-2 w-2 rounded-sm" style={{ background: SERIES.revenue }} />Revenue received</span>
-        <span className="flex items-center gap-1.5"><span className="h-2 w-2 rounded-sm" style={{ background: SERIES.expenses }} />Expenses</span>
+        <span className="flex items-center gap-1.5"><span className="h-2 w-2 rounded-sm" style={{ background: SERIES.expenses }} />{costLabel}</span>
       </div>
       <div className="h-64">
         <ResponsiveContainer width="100%" height="100%">
@@ -74,13 +76,13 @@ export function RevenueChart({
             <YAxis tickLine={false} axisLine={false} width={56} tickFormatter={(v) => money(v, currency)} {...AXIS} />
             <Tooltip cursor={{ fill: "rgba(255,255,255,0.04)" }} content={<ChartTooltip currency={currency} />} />
             <Bar isAnimationActive={false} dataKey="revenue" name="Revenue received" fill={SERIES.revenue} radius={[4, 4, 0, 0]} maxBarSize={22} />
-            <Bar isAnimationActive={false} dataKey="expenses" name="Expenses" fill={SERIES.expenses} radius={[4, 4, 0, 0]} maxBarSize={22} />
+            <Bar isAnimationActive={false} dataKey="expenses" name={costLabel} fill={SERIES.expenses} radius={[4, 4, 0, 0]} maxBarSize={22} />
           </BarChart>
         </ResponsiveContainer>
       </div>
       <table className="sr-only">
-        <caption>Revenue and expenses by month ({currency})</caption>
-        <thead><tr><th>Month</th><th>Revenue</th><th>Expenses</th></tr></thead>
+        <caption>Revenue and {costLabel.toLowerCase()} by month ({currency})</caption>
+        <thead><tr><th>Month</th><th>Revenue</th><th>{costLabel}</th></tr></thead>
         <tbody>{data.map((d) => <tr key={d.label}><td>{d.label}</td><td>{d.revenue}</td><td>{d.expenses}</td></tr>)}</tbody>
       </table>
     </div>
