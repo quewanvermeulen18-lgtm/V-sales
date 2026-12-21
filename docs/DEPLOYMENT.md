@@ -45,7 +45,9 @@ Do **not** set `ALLOW_DEMO_SEED` or `TEST_DATABASE_URL` in production.
 
 ## 4. First run
 
-Run once from your computer with the production strings (in a terminal, not committed):
+**Easiest (no terminal):** in Vercel → Settings → Environment Variables add `SEED_ON_DEPLOY` = `true` for Production, then redeploy. Every production build then runs the seed after migrations, using `DIRECT_URL` and `OWNER_PASSWORD` from Vercel. It is idempotent and never overwrites an existing password, so it can stay on (it also picks up new permissions in later releases).
+
+**Or** run it once from your computer with the production strings (in a terminal, not committed):
 
 ```bash
 DATABASE_URL="<Neon direct string>" OWNER_PASSWORD="<owner password>" npm run db:seed
