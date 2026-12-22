@@ -30,6 +30,7 @@ export const NAVIGATION: NavSection[] = [
       { href: "/appointments", label: "Appointments", icon: "CalendarClock", anyOf: ["appointments.view"] },
       { href: "/deals", label: "Deals", icon: "Handshake", anyOf: ["deals.view"] },
       { href: "/targets", label: "Targets", icon: "Target", anyOf: ["performance.view"] },
+      { href: "/offer", label: "Offer Calculator", icon: "Calculator", anyOf: ["finance.view"] },
     ],
   },
   {

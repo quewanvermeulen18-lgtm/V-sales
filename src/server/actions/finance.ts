@@ -27,6 +27,8 @@ import {
   type CommissionStep,
 } from "@/lib/finance";
 import { formatMoney } from "@/lib/format";
+import { feeInvoiceNotes, parseBillingMonth } from "@/lib/billing";
+import { feesForMonth } from "@/server/billing";
 
 /** Thrown inside a transaction to roll it back and show the message to the user. */
 class Refusal extends Error {}
@@ -329,6 +331,60 @@ const InvoiceSchema = z
   .superRefine((v, ctx) => {
     if (v.dueAt < v.issuedAt) ctx.addIssue({ code: "custom", path: ["dueAt"], message: "Due date is before the issue date." });
   });
+
+const FeeInvoiceSchema = z.object({
+  agreementId: id40,
+  month: z.string().refine((v) => parseBillingMonth(v) !== null, "Choose a month that has ended."),
+  dueAt: reqDate,
+});
+
+/**
+ * Drafts the invoice for one agreement's monthly and meeting fees. The amount
+ * is recalculated here, never taken from the form, and a partial unique index
+ * allows only one live invoice per agreement and month.
+ */
+export async function createFeeInvoiceAction(_prev: FormState, formData: FormData): Promise<FormState> {
+  let to: string | null = null;
+  try {
+    const user = await authorize("finance.manage");
+    const parsed = FeeInvoiceSchema.safeParse(Object.fromEntries(formData));
+    if (!parsed.success) return { fieldErrors: zodFieldErrors(parsed.error) };
+    const v = parsed.data;
+    const issuedAt = today();
+    if (v.dueAt < issuedAt) return { fieldErrors: { dueAt: "Due date is in the past." } };
+    const month = parseBillingMonth(v.month)!;
+    const row = (await feesForMonth(user, month, v.agreementId))[0];
+    if (!row) return { error: "No fees found for this agreement and month." };
+    if (row.invoice) return { error: `Already invoiced on ${row.invoice.number}.` };
+    if (row.total <= 0) return { error: "Nothing to bill for this month." };
+    const { ip } = await requestMeta();
+    const year = issuedAt.getUTCFullYear();
+    for (let attempt = 0; attempt < 3 && !to; attempt++) {
+      try {
+        const inv = await db.$transaction(async (tx) => {
+          const taken = await tx.invoice.findFirst({ where: { agreementId: row.agreementId, billingMonth: month.first, status: { not: "VOID" } }, select: { number: true } });
+          if (taken) throw new Refusal(`Already invoiced on ${taken.number}.`);
+          const existing = await tx.invoice.findMany({ where: { number: { startsWith: `INV-${year}-` } }, select: { number: true } });
+          const number = nextInvoiceNumber(year, existing.map((e) => e.number));
+          const notes = feeInvoiceNotes(row, month);
+          const inv = await tx.invoice.create({
+            data: { number, clientId: row.clientId, agreementId: row.agreementId, billingMonth: month.first, amount: row.total.toFixed(2), currency: row.currency, status: "DRAFT", issuedAt, dueAt: v.dueAt, notes },
+          });
+          await audit({ actorId: user.id, action: "invoice.create", entityType: "Invoice", entityId: inv.id, after: { number, clientId: row.clientId, agreementId: row.agreementId, billingMonth: month.key, amount: row.total, currency: row.currency, status: "DRAFT" }, ipAddress: ip }, tx);
+          return inv;
+        });
+        to = `/finance/invoices/${inv.id}`;
+        revalidateFinance("/finance/billing", `/clients/${row.clientId}`);
+      } catch (e) {
+        if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002" && attempt < 2) continue;
+        throw e;
+      }
+    }
+  } catch (e) {
+    return fail(e, "createFeeInvoiceAction");
+  }
+  redirect(to!);
+}
 
 async function createInvoice(formData: FormData): Promise<FormState & { invoiceId?: string }> {
   const user = await authorize("finance.manage");

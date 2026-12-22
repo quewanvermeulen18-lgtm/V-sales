@@ -6,7 +6,7 @@ import { Input, Select } from "@/components/ui/input";
 import type { Option } from "@/server/options";
 
 /** Type-dependent inputs for a commission agreement: rate, fixed amount or tier bands. */
-export function AgreementFields({ contracts, currency, today, defaultBasis = "DEAL_VALUE" }: { contracts?: Option[]; currency: string; today: string; defaultBasis?: "DEAL_VALUE" | "AGENCY_REVENUE" }) {
+export function AgreementFields({ contracts, currency, today, fees = false, defaultBasis = "DEAL_VALUE" }: { contracts?: Option[]; currency: string; today: string; fees?: boolean; defaultBasis?: "DEAL_VALUE" | "AGENCY_REVENUE" }) {
   const [type, setType] = useState("PERCENTAGE");
   return (
     <>
@@ -33,6 +33,12 @@ export function AgreementFields({ contracts, currency, today, defaultBasis = "DE
         )}
         {type === "FIXED" && (
           <Field name="fixedAmount" label="Amount per sale" htmlFor="ag-fixed"><Input id="ag-fixed" name="fixedAmount" inputMode="decimal" placeholder="500" /></Field>
+        )}
+        {fees && (
+          <>
+            <Field name="monthlyFee" label="Monthly fee (optional)" htmlFor="ag-monthly" hint="Billed after each month ends. Part months are charged by the day."><Input id="ag-monthly" name="monthlyFee" inputMode="decimal" /></Field>
+            <Field name="meetingFee" label="Fee per meeting held (optional)" htmlFor="ag-meeting" hint="Counts attended appointments only. No sales commission? Use a fixed amount of 0."><Input id="ag-meeting" name="meetingFee" inputMode="decimal" /></Field>
+          </>
         )}
         <Field name="currency" label="Currency" htmlFor="ag-cur"><Input id="ag-cur" name="currency" defaultValue={currency} maxLength={3} className="uppercase" /></Field>
         {contracts && <Field name="contractId" label="Contract" htmlFor="ag-contract">

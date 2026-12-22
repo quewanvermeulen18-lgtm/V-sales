@@ -3,11 +3,12 @@ import Link from "next/link";
 import { requirePagePermission } from "@/lib/auth/guards";
 import { isPeriod, PERIODS } from "@/lib/dates";
 import { formatMoney, formatNumber } from "@/lib/format";
-import { pct } from "@/lib/performance";
+import { formatWait, pct, REPLY_TARGET_MINUTES } from "@/lib/performance";
 import { getPerformance, parsePerformanceFilters, type PerformanceFilters } from "@/server/performance";
 import { campaignOptions, teamOptions } from "@/server/options";
 import { PageHeader } from "@/components/ui/page-header";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
+import { Stat } from "@/components/ui/stat";
 import { Empty } from "@/components/ui/empty";
 import { Select } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -80,6 +81,22 @@ export default async function PerformancePage({ searchParams }: { searchParams: 
       <p className="text-[11px] text-subtle">
         {data.hasPrevious ? `Compared with the same stretch of the previous period (${periodLabel.toLowerCase()} so far).` : "No comparison for all time."} Money in {data.base}.{note ? ` ${note}.` : ""}
       </p>
+
+      <Card>
+        <CardHeader title="Reply speed" description="First logged call, email or message on enquiries received through the integrations API, counted around the clock." />
+        <CardBody>
+          {data.response.enquiries === 0 ? (
+            <p className="text-sm text-muted">No API enquiries in this period. Leads added by hand or by CSV aren&apos;t timed.</p>
+          ) : (
+            <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+              <Stat label={`Answered within ${REPLY_TARGET_MINUTES} min`} value={pct(data.response.onTimeRate)} hint={`${formatNumber(data.response.onTime)} of ${formatNumber(data.response.enquiries)} enquiries`} />
+              <Stat label="Typical first reply" value={formatWait(data.response.medianMinutes)} hint="Median of answered enquiries" />
+              <Stat label="Enquiries" value={formatNumber(data.response.enquiries)} hint={periodLabel} />
+              <Stat label="Not answered yet" value={formatNumber(data.response.unanswered)} tone={data.response.unanswered ? "danger" : undefined} hint={`Waiting over ${REPLY_TARGET_MINUTES} min`} />
+            </div>
+          )}
+        </CardBody>
+      </Card>
 
       <div className="grid gap-5 xl:grid-cols-2">
         <Card className="overflow-hidden">

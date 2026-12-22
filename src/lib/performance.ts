@@ -69,3 +69,31 @@ export function toCsv(header: string[], rows: (string | number | null)[][]): str
   };
   return [header, ...rows].map((r) => r.map(cell).join(",")).join("\r\n") + "\r\n";
 }
+
+/** The reply target for new enquiries, in minutes. */
+export const REPLY_TARGET_MINUTES = 5;
+
+/**
+ * First-reply speed. An enquiry still waiting counts as missed once the target
+ * has passed; one that arrived a moment ago isn't counted yet. The median
+ * covers answered enquiries only.
+ */
+export function responseStats(rows: { receivedAt: Date; firstReplyAt: Date | null }[], now: Date) {
+  const target = REPLY_TARGET_MINUTES * 60_000;
+  const waits = rows.filter((r) => r.firstReplyAt).map((r) => Math.max(0, r.firstReplyAt!.getTime() - r.receivedAt.getTime()));
+  const unanswered = rows.filter((r) => !r.firstReplyAt && now.getTime() - r.receivedAt.getTime() > target).length;
+  const onTime = waits.filter((w) => w <= target).length;
+  const sorted = [...waits].sort((a, b) => a - b);
+  const mid = Math.floor(sorted.length / 2);
+  const median = !sorted.length ? null : sorted.length % 2 ? sorted[mid]! : (sorted[mid - 1]! + sorted[mid]!) / 2;
+  return { enquiries: waits.length + unanswered, unanswered, onTime, onTimeRate: ratio(onTime, waits.length + unanswered), medianMinutes: median === null ? null : median / 60_000 };
+}
+
+/** Minutes as "4 min", "2.5 h" or "3.0 days". */
+export function formatWait(minutes: number | null): string {
+  if (minutes === null) return "—";
+  if (minutes < 1) return "under 1 min";
+  if (minutes < 60) return `${Math.round(minutes)} min`;
+  if (minutes < 1440) return `${(minutes / 60).toFixed(1)} h`;
+  return `${(minutes / 1440).toFixed(1)} days`;
+}

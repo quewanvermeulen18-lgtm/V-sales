@@ -1,6 +1,6 @@
 # Project Status — V Sales Command Center
 
-_Last updated: 2026-12-17 · Current phase: **Phase 7 complete** (all roadmap phases delivered)_
+_Last updated: 2026-12-23 · Current phase: **Phase 7 complete** (all roadmap phases delivered)_
 
 ## Roadmap
 
@@ -58,6 +58,9 @@ _Last updated: 2026-12-17 · Current phase: **Phase 7 complete** (all roadmap ph
 - **AI section removed** at the owner's request (page, menu item and `ai.use` permission). Automation is now department 08.
 - **Scorecards** (/performance/[person]): one person's KPIs vs the previous period, 6-month trend chart and table, and the funnel of leads they own. Linked from the leaderboards and the employee profile.
 - **Report export**: CSV of the per-person report for the chosen period and filters (scoped like the page, formula-safe, logged in the audit log).
+- **Client fees** (Financial Centre → Monthly fees): client agreements can carry a monthly fee and a fee per meeting held, on top of commission. Once a month ends, each agreement's fees are worked out (monthly fee pro-rated by day, attended appointments only) and drafted as an invoice, one live invoice per agreement and month. Agreements with fees can't overlap or be reopened.
+- **Offer Calculator** (Sales desk, finance users): estimates client cost, team pay, agency margin and break-even for a price; the numbers can be saved as the standard offer.
+- **Reply speed** (Performance Centre): share of API enquiries answered within 5 minutes, median first reply and unanswered count.
 - **Accounts**: change your own password (signs out other devices); administrators can set a new password for staff from Users & Access. The owner account cannot be disabled, terminated or have its password set by others.
 - **Executive Office** page: system-wide counts, failed sign-ins (24h), department delivery status, latest system events.
 - **Client Portal**: client users see only their own company, campaigns and results.
@@ -75,6 +78,7 @@ _Last updated: 2026-12-17 · Current phase: **Phase 7 complete** (all roadmap ph
 
 - Email / WhatsApp delivery of notifications and summaries (in-app only for now; needs an email or WhatsApp provider).
 - Outbound webhooks (push events to other tools) and calendar sync are not built yet; the inbound API covers lead capture.
+- Agreed cover hours for reply speed (it is counted around the clock for now) and a do-not-contact flag for people who opt out.
 - Self-service forgot-password by email (needs an email provider); admins can set passwords meanwhile.
 - Follow-up reminders are in-app notifications (automation engine); email / WhatsApp delivery needs a provider.
 - Invoice email delivery and PDF export (needs an email provider; integrations phase). "Mark as sent" records the status only.
@@ -102,6 +106,7 @@ _Last updated: 2026-12-17 · Current phase: **Phase 7 complete** (all roadmap ph
 | 2026-12-17 | `20261217194822_commission_clawbacks` | Additive: `CommissionClawback` and `ClawbackDeduction` tables with CHECKs (positive amounts, never over-recovered). The payment CHECK now also allows a zero OUTGOING payment (a payout fully offset by clawbacks). No existing data changed. |
 | 2026-12-17 | `20261217201500_automation_and_api_keys` | Additive: `AutomationRule.key` (unique, built-in automation id), `AutomationLog.dedupeKey` (unique per rule; makes runs idempotent), new `ApiKey` table (hashed key, scopes, expiry, revocation). No existing data changed. |
 | 2026-12-17 | `20261217204000_two_factor_and_error_log` | Additive: `User.totpSecret` (encrypted), `totpEnabledAt`, `totpLastStep`, `recoveryCodes` (hashes); new `LoginChallenge` (second sign-in step, CHECK attempts ≥ 0) and `ErrorEvent` (grouped server errors, CHECK count ≥ 1) tables. No existing data changed. |
+| 2026-12-22 | `20261222230000_client_fees` | Additive: `CommissionAgreement.monthlyFee`, `meetingFee` (CLIENT party only, CHECK > 0); `Invoice.agreementId`, `billingMonth` with a partial unique index (one non-void invoice per agreement and month). No existing data changed. |
 | 2026-12-15 | `20261215131916_client_owner_and_logo` | Additive: `Client.ownerFirstName`, `ownerLastName`, `logo` (bytea), `logoMimeType`, `logoUpdatedAt`, with a CHECK allowing only PNG/JPEG/WebP up to 1 MB. No data changed. |
 
 ## Technical decisions
@@ -144,7 +149,8 @@ _Last updated: 2026-12-17 · Current phase: **Phase 7 complete** (all roadmap ph
 | Clawbacks (refund creates clawback, payout deducts and records a zero payment when fully offset, over-recovery blocked); Phase 5 (per-person metrics from source rows, refunded deals excluded, FX conversion, manager / setter scope, team and campaign filters, CSV export scope and audit) | Passing |
 | Phase 6 (automation catalogue, calendar helpers, API key generation / parsing; run-once de-duplication and retry, disabled rules, new-lead alerts, auto-assign, follow-up and missing-outcome sweeps, daily figures with FX, performance rollup, permission checks, API auth / scopes / validation / duplicates / pagination / revocation, summary endpoint, cron secret) | Passing |
 | Phase 7 (TOTP RFC test vectors, drift window, replay, recovery codes, client IP parsing, CSP, error grouping; DB: setup / wrong code / enable, password-only sign-in blocked, verify with code, replay refused, 5-attempt lock, expiry, recovery code once, admin reset permissions + hierarchy + sessions ended, disable needs password + code, error grouping / query-string stripping / resolve permission / reopen) | Passing |
-| Total | 190 tests in 19 files |
+| Client fees, offer calculator, reply speed (month edges in agency time, pro-rating, attended meetings only, concurrent drafting, void and replace, permissions) | Passing |
+| Total | 209 tests in 23 files |
 | Browser (Playwright, production build): Phase 3 flows as admin (campaign create + member, lead → book → reschedule → record sale → confirm, pipeline menu and drag moves, target create), setter and closer restrictions (404s, no confirm button), mobile overflow on all new pages | 35 / 35 checks passing (manual script, not yet in CI) |
 | Browser (Playwright, production build): Phase 4 as founder (overview, payout with confirmation, invoice from a sale + partial payment, expense, FX rate, agreement form), setter (only own commissions, no invoices), manager bulk verify, mobile overflow, no console errors | 27 / 27 checks passing |
 | Browser (Playwright, production build): Phase 5 as founder (leaderboards, funnel, comparisons, CSV download, team filter, scorecard, executive Live badge), setter (own data only, no team filter, other scorecards 404), mobile overflow | All passing |

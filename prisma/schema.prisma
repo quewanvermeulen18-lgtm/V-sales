@@ -543,6 +543,10 @@ model CommissionAgreement {
   percentageRate Decimal?        @db.Decimal(6, 3)
   /// Required for FIXED.
   fixedAmount    Decimal?        @db.Decimal(14, 2)
+  /// CLIENT party only: fee per calendar month, pro-rated by days in force.
+  monthlyFee     Decimal?        @db.Decimal(14, 2)
+  /// CLIENT party only: fee per attended appointment.
+  meetingFee     Decimal?        @db.Decimal(14, 2)
   currency       String          @default("USD") @db.Char(3)
   clientId       String? // set when party = CLIENT
   client         Client?         @relation(fields: [clientId], references: [id], onDelete: Restrict)
@@ -556,8 +560,9 @@ model CommissionAgreement {
   createdAt      DateTime        @default(now()) @db.Timestamptz(6)
   updatedAt      DateTime        @updatedAt @db.Timestamptz(6)
 
-  tiers   CommissionTier[]
-  records CommissionRecord[]
+  tiers    CommissionTier[]
+  records  CommissionRecord[]
+  invoices Invoice[]
 
   @@index([clientId, isActive])
   @@index([employeeId, isActive])
@@ -667,24 +672,30 @@ enum InvoiceStatus {
 }
 
 model Invoice {
-  id        String        @id @default(cuid())
-  number    String        @unique
-  clientId  String
-  client    Client        @relation(fields: [clientId], references: [id], onDelete: Restrict)
-  dealId    String?
-  deal      Deal?         @relation(fields: [dealId], references: [id], onDelete: Restrict)
-  amount    Decimal       @db.Decimal(14, 2)
-  currency  String        @default("USD") @db.Char(3)
-  status    InvoiceStatus @default(DRAFT)
-  issuedAt  DateTime      @db.Date
-  dueAt     DateTime      @db.Date
-  notes     String?
-  createdAt DateTime      @default(now()) @db.Timestamptz(6)
-  updatedAt DateTime      @updatedAt @db.Timestamptz(6)
-  payments  Payment[]
+  id           String               @id @default(cuid())
+  number       String               @unique
+  clientId     String
+  client       Client               @relation(fields: [clientId], references: [id], onDelete: Restrict)
+  dealId       String?
+  deal         Deal?                @relation(fields: [dealId], references: [id], onDelete: Restrict)
+  /// Set together on monthly-fee invoices: the agreement billed and the first day of the month.
+  /// One live (not VOID) invoice per agreement and month, enforced by a partial unique index.
+  agreementId  String?
+  agreement    CommissionAgreement? @relation(fields: [agreementId], references: [id], onDelete: Restrict)
+  billingMonth DateTime?            @db.Date
+  amount       Decimal              @db.Decimal(14, 2)
+  currency     String               @default("USD") @db.Char(3)
+  status       InvoiceStatus        @default(DRAFT)
+  issuedAt     DateTime             @db.Date
+  dueAt        DateTime             @db.Date
+  notes        String?
+  createdAt    DateTime             @default(now()) @db.Timestamptz(6)
+  updatedAt    DateTime             @updatedAt @db.Timestamptz(6)
+  payments     Payment[]
 
   @@index([clientId, status])
   @@index([status, dueAt])
+  @@index([agreementId, billingMonth])
 }
 
 enum PaymentDirection {

@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import {
   Briefcase,
   Building2,
+  Calculator,
   CalendarClock,
   ChevronsLeft,
   ChevronsRight,
@@ -34,6 +35,7 @@ import { cn } from "@/components/ui/cn";
 const ICONS: Record<string, LucideIcon> = {
   Briefcase,
   Building2,
+  Calculator,
   CalendarClock,
   Handshake,
   Kanban,

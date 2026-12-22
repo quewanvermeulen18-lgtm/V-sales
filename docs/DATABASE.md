@@ -48,6 +48,8 @@ changes (dropping columns/tables, data rewrites) need founder approval first.
 * Non-negative money on deals, payments (> 0), expenses, invoices, commissions, lead values.
 * `CommissionRecord_paid_requires_payment`: status PAID requires `paymentId` and `paidAt`.
 * `CommissionAgreement_type_params`: PERCENTAGE needs a 0–100 rate; FIXED needs an amount.
+* `CommissionAgreement_fees`: monthly and meeting fees are positive and only on client agreements.
+* `Invoice_billing_pair`, `Invoice_one_live_per_month`: a fee invoice names its agreement and month; one non-void invoice per pair.
 * `CommissionAgreement_party_owner`: client agreements need `clientId`; employee ones need `employeeId`.
 * `Payment_direction_party`: incoming payments must name the client.
 * `Target_single_scope`: a target belongs to at most one of employee / team / campaign.

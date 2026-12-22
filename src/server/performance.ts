@@ -6,7 +6,7 @@ import { getScopeContext } from "@/lib/rbac/scope";
 import { campaignWhere, employeeWhere, leadWhere } from "@/lib/rbac/scope-rules";
 import { lastMonths, periodRange, type DateRange, type Period } from "@/lib/dates";
 import { sumInBase } from "@/lib/finance";
-import { funnelFromStatuses, previousRange, ratio } from "@/lib/performance";
+import { funnelFromStatuses, previousRange, ratio, responseStats } from "@/lib/performance";
 import { baseCurrency } from "@/server/dashboard";
 import { loadRates } from "@/server/finance";
 
@@ -187,17 +187,39 @@ async function funnel(user: SessionUser, range: Range, f: { teamId?: string; cam
   return funnelFromStatuses(Object.fromEntries(rows.map((r) => [r.status, r._count._all])));
 }
 
+/**
+ * First-reply speed on enquiries received through the integrations API. Leads
+ * typed in or uploaded by staff are left out: their created time isn't when
+ * the person enquired.
+ */
+async function responseTimes(user: SessionUser, range: Range, f: { teamId?: string; campaignId?: string }) {
+  const ctx = await getScopeContext(user);
+  const leads = await db.lead.findMany({
+    where: {
+      AND: [
+        leadWhere(ctx),
+        { createdAt: within(range), activities: { some: { type: "IMPORT", metadata: { path: ["apiKeyId"], string_starts_with: "" } } } },
+        f.campaignId ? { campaignId: f.campaignId } : {},
+        f.teamId ? { owner: { teamId: f.teamId } } : {},
+      ],
+    },
+    select: { createdAt: true, activities: { where: { type: { in: [...OUTREACH] } }, orderBy: { createdAt: "asc" }, take: 1, select: { createdAt: true } } },
+  });
+  return responseStats(leads.map((l) => ({ receivedAt: l.createdAt, firstReplyAt: l.activities[0]?.createdAt ?? null })), new Date());
+}
+
 /** Leaderboards, team comparison, campaign comparison and the lead funnel for one period. */
 export async function getPerformance(user: SessionUser, f: PerformanceFilters) {
   const now = new Date();
   const range = periodRange(f.period, now);
   const prev = previousRange(f.period, now);
   const employees = await scopedEmployees(user, { teamId: f.teamId });
-  const [people, prevPeople, leadFunnel, campaigns] = await Promise.all([
+  const [people, prevPeople, leadFunnel, campaigns, response] = await Promise.all([
     personMetrics(employees, range, f.campaignId),
     prev ? personMetrics(employees, prev, f.campaignId) : Promise.resolve(null),
     funnel(user, range, f),
     campaignComparison(user, range, f.teamId),
+    responseTimes(user, range, f),
   ]);
 
   const teams = new Map<string, { teamId: string | null; name: string; rows: PersonMetrics[] }>();
@@ -222,6 +244,7 @@ export async function getPerformance(user: SessionUser, f: PerformanceFilters) {
     teams: [...teams.values()].map((t) => ({ teamId: t.teamId, name: t.name, members: t.rows.length, ...totals(t.rows) })).sort((a, b) => b.revenue - a.revenue),
     funnel: leadFunnel,
     campaigns,
+    response,
   };
 }
 

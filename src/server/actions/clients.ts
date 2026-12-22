@@ -9,7 +9,7 @@ import { authorize, AuthorizationError } from "@/lib/auth/guards";
 import { requestMeta, type SessionUser } from "@/lib/auth/session";
 import { getScopeContext } from "@/lib/rbac/scope";
 import { clientWhere } from "@/lib/rbac/scope-rules";
-import { currencyCode, optDate, optEmail, optId, optText, reqDate, zodFieldErrors, type FormState } from "@/lib/forms";
+import { currencyCode, optDate, optEmail, optId, optMoney, optText, reqDate, zodFieldErrors, type FormState } from "@/lib/forms";
 import { readTierRows } from "@/lib/commission-tiers";
 import { detectImageType, MAX_LOGO_BYTES } from "@/lib/images";
 
@@ -208,6 +208,8 @@ const AgreementSchema = z
     basis: z.enum(["DEAL_VALUE", "AGENCY_REVENUE"]),
     percentageRate: optText(12),
     fixedAmount: optText(16),
+    monthlyFee: optMoney,
+    meetingFee: optMoney,
     currency: currencyCode,
     contractId: optId,
     effectiveFrom: reqDate,
@@ -241,6 +243,21 @@ export async function createClientAgreementAction(_prev: FormState, formData: Fo
       if (r.error) return { fieldErrors: { tiers: r.error } };
       tiers = r.tiers;
     }
+    const monthlyFee = Number(v.monthlyFee ?? 0) > 0 ? v.monthlyFee : null;
+    const meetingFee = Number(v.meetingFee ?? 0) > 0 ? v.meetingFee : null;
+    if (monthlyFee || meetingFee) {
+      // Two agreements with fees on the same day would bill the client twice.
+      const overlap = await db.commissionAgreement.findFirst({
+        where: {
+          clientId: v.clientId,
+          party: "CLIENT",
+          effectiveFrom: { lte: v.effectiveTo ?? new Date("9999-12-31T00:00:00Z") },
+          AND: [{ OR: [{ effectiveTo: null }, { effectiveTo: { gte: v.effectiveFrom } }] }, { OR: [{ monthlyFee: { not: null } }, { meetingFee: { not: null } }] }],
+        },
+        select: { name: true },
+      });
+      if (overlap) return { fieldErrors: { effectiveFrom: `"${overlap.name}" already bills fees on these dates. End it first and start this one the day after it ends.` } };
+    }
     const { ip } = await requestMeta();
     await db.$transaction(async (tx) => {
       const a = await tx.commissionAgreement.create({
@@ -251,6 +268,8 @@ export async function createClientAgreementAction(_prev: FormState, formData: Fo
           basis: v.basis,
           percentageRate: v.type === "PERCENTAGE" ? v.percentageRate : null,
           fixedAmount: v.type === "FIXED" ? v.fixedAmount!.replace(/[,\s]/g, "") : null,
+          monthlyFee,
+          meetingFee,
           currency: v.currency,
           clientId: v.clientId,
           contractId: v.contractId,
@@ -265,7 +284,7 @@ export async function createClientAgreementAction(_prev: FormState, formData: Fo
           action: "commission.agreement.create",
           entityType: "CommissionAgreement",
           entityId: a.id,
-          after: { clientId: v.clientId, name: v.name, type: v.type, basis: v.basis, percentageRate: v.percentageRate, fixedAmount: v.fixedAmount, currency: v.currency, tiers, effectiveFrom: v.effectiveFrom.toISOString(), effectiveTo: v.effectiveTo?.toISOString() ?? null },
+          after: { clientId: v.clientId, name: v.name, type: v.type, basis: v.basis, percentageRate: v.percentageRate, fixedAmount: v.fixedAmount, monthlyFee, meetingFee, currency: v.currency, tiers, effectiveFrom: v.effectiveFrom.toISOString(), effectiveTo: v.effectiveTo?.toISOString() ?? null },
           ipAddress: ip,
         },
         tx,
@@ -286,6 +305,8 @@ export async function setAgreementActiveAction(_prev: FormState, formData: FormD
     const before = await db.commissionAgreement.findFirst({ where: { id: v.agreementId, clientId: v.clientId, party: "CLIENT" } });
     if (!before) return { error: "Agreement not found." };
     const active = v.active === "true";
+    // Reopening would bill the months it was closed, or overlap a newer agreement.
+    if (active && (before.monthlyFee !== null || before.meetingFee !== null)) return { error: "An agreement with monthly or meeting fees can't be reactivated. Add a new one instead." };
     const today = new Date(new Date().toISOString().slice(0, 10) + "T00:00:00Z");
     const { ip } = await requestMeta();
     await db.$transaction(async (tx) => {
