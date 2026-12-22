@@ -65,3 +65,12 @@ All figures are for the selected period and limited to the viewer's data scope.
 | Outstanding | Client's open invoices − payments against them (all time) |
 | Top closer | Closer with the most sales for the client in the period |
 | Per salesperson | Sales closed and value as closer; close rate = their sales ÷ their completed appointments; appointments set and sales set up as setter |
+
+## Client fees and reply speed
+
+| Metric | Definition |
+|---|---|
+| Monthly fee | Agreement's monthly fee × days in force ÷ days in the month, billed after the month ends |
+| Meetings held | COMPLETED appointments scheduled in the month (agency timezone) on the client's campaigns, on days the agreement was in force |
+| Answered within 5 min | API enquiries whose first logged call, email, WhatsApp, SMS or meeting came within 5 minutes ÷ API enquiries answered or waiting over 5 minutes. Counted around the clock |
+| Typical first reply | Median wait of answered API enquiries |

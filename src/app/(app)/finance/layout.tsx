@@ -13,6 +13,7 @@ export default async function FinanceLayout({ children }: { children: ReactNode 
     ...(fin
       ? [
           { href: "/finance/invoices", label: "Invoices" },
+          { href: "/finance/billing", label: "Monthly fees" },
           { href: "/finance/expenses", label: "Expenses" },
           { href: "/finance/agreements", label: "Staff agreements" },
           { href: "/finance/rates", label: "Exchange rates" },

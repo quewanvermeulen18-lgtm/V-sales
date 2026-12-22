@@ -148,8 +148,8 @@ export default async function ManageClientPage({ params }: { params: Promise<{ i
 
       <Card>
         <CardHeader
-          title="Commission agreements"
-          description="What this client pays the agency per sale. Terms cannot be edited after creation so past commissions stay reproducible: end an agreement and add a new one to change terms."
+          title="Fee and commission agreements"
+          description="What this client pays the agency: commission per sale, plus an optional monthly fee and fee per meeting held. Terms cannot be edited after creation so past commissions stay reproducible: end an agreement and add a new one to change terms."
         />
         <ul className="divide-y divide-border">
           {client.commissionAgreements.map((a) => (
@@ -163,11 +163,13 @@ export default async function ManageClientPage({ params }: { params: Promise<{ i
                   {a.type === "PERCENTAGE" && `${Number(a.percentageRate)}% of ${a.basis === "DEAL_VALUE" ? "sale value" : "agency revenue"}`}
                   {a.type === "FIXED" && `${a.currency} ${Number(a.fixedAmount).toLocaleString("en-US")} per sale`}
                   {a.type === "TIERED" && `Tiered on ${a.basis === "DEAL_VALUE" ? "sale value" : "agency revenue"}: ${a.tiers.map((t) => `${Number(t.minAmount).toLocaleString("en-US")}${t.maxAmount !== null ? `–${Number(t.maxAmount).toLocaleString("en-US")}` : "+"} @ ${Number(t.rate)}%`).join(", ")}`}
+                  {a.monthlyFee !== null && ` + ${a.currency} ${Number(a.monthlyFee).toLocaleString("en-US")} a month`}
+                  {a.meetingFee !== null && ` + ${a.currency} ${Number(a.meetingFee).toLocaleString("en-US")} per meeting held`}
                   {" · "}{a.currency} · {fmtDate(a.effectiveFrom)} → {a.effectiveTo ? fmtDate(a.effectiveTo) : "open"}
                   {a.contract && ` · ${a.contract.title}`}
                 </p>
               </div>
-              {canAgreements && (
+              {canAgreements && (a.isActive || (a.monthlyFee === null && a.meetingFee === null)) && (
                 <ActionForm action={setAgreementActiveAction} submitLabel={a.isActive ? "End agreement" : "Reactivate"} submitVariant="secondary" inlineSubmit>
                   <input type="hidden" name="clientId" value={client.id} />
                   <input type="hidden" name="agreementId" value={a.id} />
@@ -183,7 +185,7 @@ export default async function ManageClientPage({ params }: { params: Promise<{ i
             <p className="mb-3 text-xs font-semibold uppercase tracking-wider text-subtle">Add agreement</p>
             <ActionForm action={createClientAgreementAction} submitLabel="Add agreement" resetOnSuccess>
               <input type="hidden" name="clientId" value={client.id} />
-              <AgreementFields contracts={client.contracts.map((c) => ({ value: c.id, label: c.title }))} currency={client.currency} today={today} />
+              <AgreementFields contracts={client.contracts.map((c) => ({ value: c.id, label: c.title }))} currency={client.currency} today={today} fees />
             </ActionForm>
           </div>
         ) : (
